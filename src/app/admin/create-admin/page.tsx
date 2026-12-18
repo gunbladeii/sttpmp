@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuthSimple'
-import DashboardHeader from '@/components/DashboardHeader'
 import { supabase } from '@/lib/supabase'
 
 // Type definitions
@@ -157,8 +156,7 @@ export default function CreateAdminPage() {
   }
 
   return (
-    <div className="min-h-screen" style={{ background: 'linear-gradient(135deg, #0f1629 0%, #1a2236 50%, #0f1629 100%)' }}>
-      <DashboardHeader />
+    <div className="min-h-screen">
       <div className="max-w-4xl mx-auto px-6 py-12">
         <div className="mb-8">
           <h1 className="cloudpeak-title">Cipta Pengguna Admin</h1>

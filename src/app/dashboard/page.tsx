@@ -916,7 +916,7 @@ export default function Dashboard() {
   // Show loading if either auth is loading or data is loading
   if (authLoading || loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #0f1629 0%, #1a2236 50%, #0f1629 100%)' }}>
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-6"></div>
           <p className="text-slate-300 text-lg">
@@ -929,7 +929,7 @@ export default function Dashboard() {
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #0f1629 0%, #1a2236 50%, #0f1629 100%)' }}>
+      <div className="min-h-screen flex items-center justify-center">
         <div className="max-w-md mx-auto cloudpeak-card p-8">
           <div className="text-center">
             <div className="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center mx-auto mb-6">
@@ -963,7 +963,7 @@ export default function Dashboard() {
       : 0
 
   return (
-    <div className="min-h-screen overflow-x-hidden" style={{ background: 'linear-gradient(135deg, #0f1629 0%, #1a2236 50%, #0f1629 100%)' }}>
+    <div className="min-h-screen overflow-x-clip">
       <DashboardHeader />
       <div className="container mx-auto px-4 py-8 max-w-full overflow-x-hidden">
         <div className="mb-6 sm:mb-8">

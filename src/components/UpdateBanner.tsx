@@ -67,7 +67,7 @@ export default function UpdateBanner() {
   return (
     <div
       role="alert"
-      className="fixed top-0 left-0 right-0 z-[9999] bg-blue-600 text-white shadow-md"
+      className="fixed top-0 left-0 right-0 z-[9999] bg-brand text-white shadow-md"
     >
       <div className="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <span className="text-sm font-medium">
@@ -77,13 +77,13 @@ export default function UpdateBanner() {
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={handleReload}
-            className="text-xs bg-white text-blue-700 font-semibold px-3 py-1 rounded hover:bg-blue-50 transition-colors"
+            className="text-xs bg-white text-brand font-semibold px-3 py-1 rounded hover:bg-brand-soft transition-colors"
           >
             Kemaskini Sekarang
           </button>
           <button
             onClick={handleDismiss}
-            className="text-blue-200 hover:text-white text-xl leading-none px-1"
+            className="text-white/70 hover:text-white text-xl leading-none px-1"
             aria-label="Tangguh kemaskini"
           >
             ×

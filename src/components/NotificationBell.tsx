@@ -93,7 +93,7 @@ export default function NotificationBell() {
       case 'new_syor':
         return (
           <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-5 h-5 text-brand-ink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
             </svg>
           </div>
@@ -149,15 +149,16 @@ export default function NotificationBell() {
         <button
           ref={buttonRef}
           onClick={handleToggle}
-          className="relative p-2 text-slate-300 hover:text-white transition-colors rounded-lg hover:bg-slate-700/50"
+          aria-label="Notifikasi"
+          className="relative flex size-9 items-center justify-center rounded-lg border border-line bg-panel text-ink-muted transition-colors hover:bg-sunken hover:text-ink"
         >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
           </svg>
           
           {/* Badge */}
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center animate-pulse">
+            <span className="tabular absolute -top-1.5 -right-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-bad px-1 text-[11px] font-semibold text-white ring-2 ring-canvas">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )}
@@ -169,7 +170,7 @@ export default function NotificationBell() {
         <>
           <div 
             ref={dropdownRef}
-            className="fixed w-96 bg-slate-800 border border-slate-700 rounded-lg shadow-2xl max-h-[600px] flex flex-col"
+            className="fixed w-96 bg-raised border border-line rounded-lg shadow-2xl max-h-[600px] flex flex-col"
             style={{
               zIndex: 99999,
               top: `${dropdownPosition.top}px`,
@@ -177,17 +178,17 @@ export default function NotificationBell() {
             }}
           >
             {/* Header */}
-            <div className="px-4 py-3 border-b border-slate-700 flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-line flex items-center justify-between">
             <div>
-              <h3 className="text-white font-semibold">Notifikasi</h3>
+              <h3 className="text-ink font-semibold">Notifikasi</h3>
               {unreadCount > 0 && (
-                <p className="text-xs text-slate-400 mt-0.5">{unreadCount} belum dibaca</p>
+                <p className="text-xs text-ink-muted mt-0.5">{unreadCount} belum dibaca</p>
               )}
             </div>
             {unreadCount > 0 && (
               <button
                 onClick={() => markAllAsRead()}
-                className="text-xs text-blue-400 hover:text-blue-300 transition-colors"
+                className="text-xs text-brand-ink hover:text-brand-ink transition-colors"
               >
                 Tandakan semua dibaca
               </button>
@@ -198,19 +199,19 @@ export default function NotificationBell() {
           <div className="overflow-y-auto max-h-[500px] custom-scrollbar">
             {notifications.length === 0 ? (
               <div className="py-12 text-center">
-                <svg className="w-16 h-16 text-slate-600 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-16 h-16 text-ink-faint mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                 </svg>
-                <p className="text-slate-400 text-sm">Tiada notifikasi</p>
+                <p className="text-ink-muted text-sm">Tiada notifikasi</p>
               </div>
             ) : (
               <div className="divide-y divide-slate-700">
                 {notifications.map((notification) => (
                   <div
                     key={notification.id}
-                    className={`p-4 hover:bg-slate-700/50 transition-colors ${
+                    className={`p-4 hover:bg-sunken transition-colors ${
                       isNavigating ? 'cursor-wait opacity-50' : 'cursor-pointer'
-                    } ${!notification.read ? 'bg-slate-700/30' : ''}`}
+                    } ${!notification.read ? 'bg-sunken' : ''}`}
                     onClick={() => !isNavigating && handleNotificationClick(notification)}
                   >
                     <div className="flex gap-3">
@@ -219,7 +220,7 @@ export default function NotificationBell() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2 mb-1">
                           <h4 className={`text-sm font-medium ${
-                            !notification.read ? 'text-white' : 'text-slate-300'
+                            !notification.read ? 'text-ink' : 'text-ink-muted'
                           }`}>
                             {notification.title}
                           </h4>
@@ -228,12 +229,12 @@ export default function NotificationBell() {
                           )}
                         </div>
                         
-                        <p className="text-sm text-slate-400 line-clamp-2 mb-2">
+                        <p className="text-sm text-ink-muted line-clamp-2 mb-2">
                           {notification.message}
                         </p>
                         
                         <div className="flex items-center justify-between">
-                          <span className="text-xs text-slate-500">
+                          <span className="text-xs text-ink-faint">
                             {getTimeAgo(notification.created_at)}
                           </span>
                           
@@ -258,13 +259,13 @@ export default function NotificationBell() {
 
           {/* Footer */}
           {notifications.length > 0 && (
-            <div className="px-4 py-3 border-t border-slate-700 bg-slate-800/50">
+            <div className="px-4 py-3 border-t border-line bg-raised/50">
               <button
                 onClick={() => {
                   setIsOpen(false)
                   router.push('/notifications')
                 }}
-                className="text-sm text-blue-400 hover:text-blue-300 transition-colors w-full text-center"
+                className="text-sm text-brand-ink hover:text-brand-ink transition-colors w-full text-center"
               >
                 Lihat semua notifikasi
               </button>
