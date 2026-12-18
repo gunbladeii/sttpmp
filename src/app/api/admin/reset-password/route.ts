@@ -60,8 +60,8 @@ export async function POST(request: NextRequest) {
 
     console.log('✅ Found user in database:', userData.email)
 
-    // Get auth user by email to get the auth user ID
-    const { data: authUser, error: authError } = await supabaseAdmin.auth.admin.listUsers()
+    // Get auth user by email to get the auth user ID (fetch up to 1000 users)
+    const { data: authUser, error: authError } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 })
     
     if (authError) {
       console.error('Error listing auth users:', authError)
@@ -79,44 +79,58 @@ export async function POST(request: NextRequest) {
     console.log('🔍 Looking for auth user with email:', userData.email)
     console.log('✅ Matched auth user:', matchedAuthUser?.id)
 
-    if (!matchedAuthUser) {
-      console.error('Auth user not found for email:', userData.email)
-      return NextResponse.json(
-        { error: `User not found in authentication system for email: ${userData.email}` },
-        { status: 404 }
-      )
-    }
-
     // Generate temporary password
     const temporaryPassword = generateTemporaryPassword()
 
-    console.log('🔑 Generated password, updating auth user:', matchedAuthUser.id)
-
-    // Update user password in Supabase Auth using the auth user ID
-    console.log('🔄 Attempting Supabase Auth password update for:', matchedAuthUser.id)
-    
-    // IMPORTANT: Update password AND ensure email is confirmed
-    // This is crucial for login to work immediately
-    const updateResult = await supabaseAdmin.auth.admin.updateUserById(
-      matchedAuthUser.id,
-      { 
+    if (!matchedAuthUser) {
+      // Auth user not found — create a new one so reset can proceed
+      console.log('⚠️ Auth user not found for email:', userData.email, '— creating new auth account')
+      const { data: newAuthUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
+        id: userData.id,
+        email: userData.email,
         password: temporaryPassword,
-        email_confirm: true  // Ensure email is confirmed so user can login
+        email_confirm: true,
+        user_metadata: { created_by_admin_reset: true }
+      })
+
+      if (createError) {
+        console.error('❌ Failed to create auth user:', createError)
+        return NextResponse.json(
+          { error: `Gagal mencipta akaun auth untuk ${userData.email}: ${createError.message}` },
+          { status: 500 }
+        )
       }
-    )
-    
-    console.log('📝 Supabase Auth update response:', updateResult)
-    
-    if (updateResult.error) {
-      console.error('❌ Error updating password:', updateResult.error)
-      // Log full error object for debugging
-      console.error('❌ Full error details:', JSON.stringify(updateResult.error, null, 2))
-      return NextResponse.json(
-        { error: 'Failed to reset password', details: updateResult.error },
-        { status: 500 }
+
+      console.log('✅ Auth account created successfully:', newAuthUser.user.id)
+    } else {
+      console.log('🔑 Generated password, updating auth user:', matchedAuthUser.id)
+
+      // Update user password in Supabase Auth using the auth user ID
+      console.log('🔄 Attempting Supabase Auth password update for:', matchedAuthUser.id)
+
+      // IMPORTANT: Update password AND ensure email is confirmed
+      // This is crucial for login to work immediately
+      const updateResult = await supabaseAdmin.auth.admin.updateUserById(
+        matchedAuthUser.id,
+        {
+          password: temporaryPassword,
+          email_confirm: true  // Ensure email is confirmed so user can login
+        }
       )
+
+      console.log('📝 Supabase Auth update response:', updateResult)
+
+      if (updateResult.error) {
+        console.error('❌ Error updating password:', updateResult.error)
+        // Log full error object for debugging
+        console.error('❌ Full error details:', JSON.stringify(updateResult.error, null, 2))
+        return NextResponse.json(
+          { error: 'Failed to reset password', details: updateResult.error },
+          { status: 500 }
+        )
+      }
     }
-    
+
     console.log('✅ Password updated successfully with confirmed email status')
 
     // Send email with temporary password

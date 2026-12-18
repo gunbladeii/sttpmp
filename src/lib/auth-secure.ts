@@ -184,9 +184,41 @@ export async function canViewSyor(
     return syor.assigned_to_department === user.department_id
   }
   
-  // Penyelaras JPN/JNN can view their JPN's syor
-  if (user.role === 'penyelaras_jpn' || user.role === 'penyelaras_jnn') {
+  // Penyelaras JPN can view their JPN's syor
+  if (user.role === 'penyelaras_jpn') {
     return syor.assigned_to_jpn === user.jpn_id
+  }
+
+  // Penyelaras JNN can view syor for all JPNs in their JNN zone
+  // (e.g. JNN Sabah covers JPN Sabah + JPN W.P Labuan;
+  //        JNN W.P KL covers JPN W.P KL + JPN W.P Putrajaya)
+  if (user.role === 'penyelaras_jnn') {
+    if (!user.jpn_id) return false
+    // Quick check: direct match
+    if (syor.assigned_to_jpn === user.jpn_id) return true
+    // Lookup all JPNs in the same jnn_zone
+    const { data: userJpn } = await supabase
+      .from('jpn')
+      .select('jnn_zone')
+      .eq('id', user.jpn_id)
+      .single()
+    if (userJpn?.jnn_zone) {
+      const { data: zoneJpns } = await supabase
+        .from('jpn')
+        .select('id')
+        .eq('jnn_zone', userJpn.jnn_zone)
+      const zoneIds = zoneJpns?.map((j: any) => j.id) ?? []
+      if (syor.assigned_to_jpn && zoneIds.includes(syor.assigned_to_jpn)) return true
+      // Also check status_tracking for multi-JPN assignments
+      const { data: stEntries } = await supabase
+        .from('status_tracking')
+        .select('id')
+        .eq('syor_id', syorId)
+        .in('jpn_id', zoneIds)
+        .limit(1)
+      return Boolean(stEntries && stEntries.length > 0)
+    }
+    return false
   }
   
   // Peneraju can view syor from their sector

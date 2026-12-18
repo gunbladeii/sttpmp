@@ -63,7 +63,7 @@ export const validateEmail = (email: string): boolean => {
 }
 
 // Allowed email domains
-const ALLOWED_DOMAINS = ['@moe.gov.my', '@ipgm.edu.my']
+const ALLOWED_DOMAINS = ['@moe.gov.my', '@ipgm.edu.my', '@iab.moe.gov.my']
 
 // MOE/IPGM domain validation
 export const validateMOEDomain = (email: string): boolean => {

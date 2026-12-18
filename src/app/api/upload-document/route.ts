@@ -150,6 +150,10 @@ export async function POST(request: NextRequest) {
 
     console.log('✅ File uploaded to Supabase Storage:', uploadResult)
 
+    // Determine dept/jpn ownership based on uploader's role
+    const docDepartmentId = user.role === 'penyelaras_bahagian' ? (user.department_id || null) : null
+    const docJpnId = (user.role === 'penyelaras_jpn' || user.role === 'penyelaras_jnn') ? (user.jpn_id || null) : null
+
     // Save document info to database, associated with the authenticated user
     const { data: docData, error: docError } = await supabase
       .from('syor_documents')
@@ -163,6 +167,8 @@ export async function POST(request: NextRequest) {
           google_drive_link: uploadResult.publicUrl, // stores signed URL
           uploaded_by: user.id, // Securely use the authenticated user's ID
           uploaded_at: new Date().toISOString(),
+          department_id: docDepartmentId,
+          jpn_id: docJpnId,
         },
       ])
       .select()
@@ -181,6 +187,8 @@ export async function POST(request: NextRequest) {
         fileSize: docData.file_size,
         googleDriveLink: docData.google_drive_link,
         uploadedAt: docData.uploaded_at,
+        departmentId: docData.department_id,
+        jpnId: docData.jpn_id,
       },
     });
 

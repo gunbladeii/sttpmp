@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
-import { supabase } from '@/lib/supabase'
 import { sendApprovalEmail } from '@/lib/email'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
@@ -38,7 +37,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { data: requester } = await supabase
+    const { data: requester } = await supabaseAdmin
       .from('users')
       .select('role, id')
       .eq('email', sanitizeString(userEmail.toLowerCase()))

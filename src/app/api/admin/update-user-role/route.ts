@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 
 export async function POST(request: NextRequest) {
@@ -18,7 +17,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Verify user is admin
-    const { data: userData, error: roleError } = await supabase
+    const { data: userData, error: roleError } = await supabaseAdmin
       .from('users')
       .select('role, is_active, is_approved')
       .eq('email', userEmail)

@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuthSimple'
 import DashboardHeader from '@/components/DashboardHeader'
 import DocumentUpload from '@/components/DocumentUpload'
 import DocumentList from '@/components/DocumentList'
+import RichTextRenderer from '@/components/RichTextRenderer'
 import { getStatusColor, formatDate, getStatusText, capitalizeWords } from '@/lib/utils'
 
 interface Department {
@@ -35,6 +36,8 @@ interface Document {
   uploader?: {
     name: string
   }
+  department?: { id: string; name: string; code: string } | null
+  jpn?: { id: string; name: string; state: string } | null
 }
 
 type StatusType = 'belum_selesai' | 'dalam_tindakan' | 'selesai'
@@ -62,6 +65,8 @@ interface SyorDetail {
     weight?: number
     comments?: string
     updated_at?: string
+    assigned_department?: { id?: string; name?: string; code?: string } | null
+    assigned_jpn?: { id?: string; name?: string; state?: string } | null
     updater?: {
       name?: string
       department?: { name?: string; code?: string } | null
@@ -81,6 +86,8 @@ export default function SyorDetailsPage() {
   const [documents, setDocuments] = useState<Document[]>([])
   const [departments, setDepartments] = useState<Department[]>([])
   const [jpns, setJpns] = useState<JPN[]>([])
+  const [jnnZoneJpnIds, setJnnZoneJpnIds] = useState<string[]>([])
+  const jnnZoneJpnIdsRef = useRef<string[]>([]) // Ref — avoids render race condition
   const [pemeriksaanList, setPemeriksaanList] = useState<Pemeriksaan[]>([])
   const [filteredPemeriksaan, setFilteredPemeriksaan] = useState<Pemeriksaan[]>([])
   const [pemeriksaanSearch, setPemeriksaanSearch] = useState('')
@@ -107,6 +114,17 @@ export default function SyorDetailsPage() {
     tindakan_comments: '',
     tindakan_status: 'belum_selesai'
   })
+
+  // Per-entity responses for admin/peneraju in edit mode
+  // key = `jpn-{id}` or `dept-{id}`, value = { status, comments }
+  const [entityResponses, setEntityResponses] = useState<Record<string, { status: string; comments: string }>>({})
+
+  const updateEntityResponse = (key: string, field: 'status' | 'comments', value: string) => {
+    setEntityResponses(prev => ({
+      ...prev,
+      [key]: { ...prev[key], status: prev[key]?.status || 'belum_selesai', comments: prev[key]?.comments || '', [field]: value }
+    }))
+  }
 
   // Fetch syor details
   useEffect(() => {
@@ -201,8 +219,8 @@ export default function SyorDetailsPage() {
           response_deadline: data.response_deadline || '',
           assigned_to_department: assignedDepartments[0]?.id || '',
           assigned_to_jpn: assignedJPNs[0]?.id || '',
-          tindakan_comments: (latestStatusData as any)?.comments || '',
-          tindakan_status: (latestStatusData as any)?.status || ''
+          tindakan_comments: '',
+          tindakan_status: 'belum_selesai'
         });
         setPemeriksaanSearch(data.title || '-')
 
@@ -219,6 +237,24 @@ export default function SyorDetailsPage() {
       fetchDocuments()
     }
   }, [syorId])
+
+  // For penyelaras_jnn: compute all JPN IDs in the same JNN zone
+  useEffect(() => {
+    async function fetchJnnZoneJpnIds() {
+      if (user?.role !== 'penyelaras_jnn' || !user?.jpn_id) return
+      const { data: userJpn } = await supabase.from('jpn').select('jnn_zone').eq('id', user.jpn_id).single()
+      if (userJpn?.jnn_zone) {
+        const { data: zoneJpns } = await supabase.from('jpn').select('id').eq('jnn_zone', userJpn.jnn_zone)
+        const ids = zoneJpns?.map((j: any) => j.id) || [user.jpn_id]
+        jnnZoneJpnIdsRef.current = ids
+        setJnnZoneJpnIds(ids)
+      } else {
+        jnnZoneJpnIdsRef.current = [user.jpn_id]
+        setJnnZoneJpnIds([user.jpn_id])
+      }
+    }
+    fetchJnnZoneJpnIds()
+  }, [user?.jpn_id, user?.role])
 
   // Fetch documents for this syor
   const fetchDocuments = async () => {
@@ -257,10 +293,10 @@ export default function SyorDetailsPage() {
         if (jpnError) throw jpnError
         setJpns(jpnData || [])
 
-        // Fetch pemeriksaan data from MOE API
+        // Fetch pemeriksaan data from MOE API (via server-side proxy to avoid CORS)
         try {
           const currentYear = new Date().getFullYear().toString()
-          const response = await fetch('https://enazir.moe.gov.my/APIcall.php/tknamapemeriksaan')
+          const response = await fetch('/api/moe-pemeriksaan?endpoint=tknamapemeriksaan')
           
           if (!response.ok) {
             throw new Error('Failed to fetch pemeriksaan data')
@@ -343,11 +379,15 @@ export default function SyorDetailsPage() {
       if (!formData.pemeriksaan_type) {
         throw new Error('Nama pemeriksaan mesti dipilih');
       }
-      if (!formData.due_date) {
-        throw new Error('Tarikh akhir tindakan mesti diisi');
-      }
-      if (!formData.response_deadline) {
-        throw new Error('Tarikh maklum balas mesti diisi');
+      // Date fields are only required for admin/peneraju who can edit the syor
+      const isAdminOrPeneraju = user.role === 'admin' || user.role === 'peneraju_pemeriksaan'
+      if (isAdminOrPeneraju) {
+        if (!formData.due_date) {
+          throw new Error('Tarikh akhir tindakan mesti diisi');
+        }
+        if (!formData.response_deadline) {
+          throw new Error('Tarikh maklum balas mesti diisi');
+        }
       }
       // Check if syor has assignments (via status_tracking)
       if (!syor.departments?.length && !syor.jpns?.length) {
@@ -362,41 +402,66 @@ export default function SyorDetailsPage() {
 
       console.log('✅ Permission check passed');
 
-      // Date validation
+      // ===== DATE VALIDATION =====
+      // Use syor state dates (from latest DB fetch) for reliable comparison.
+      // formData dates could diverge if admin/peneraju edited but hasn't saved yet.
+      const dbDueDateRaw = syor.due_date || formData.due_date
+      const dbResponseDeadlineRaw = syor.response_deadline || formData.response_deadline
+
       const today = new Date()
-      today.setHours(0, 0, 0, 0) // Reset to start of day for fair comparison
-      
-      const dueDate = new Date(formData.due_date)
-      const responseDeadline = new Date(formData.response_deadline)
+      today.setHours(0, 0, 0, 0)
+
+      const dueDate = new Date(dbDueDateRaw || '')
+      const responseDeadline = new Date(dbResponseDeadlineRaw || '')
       dueDate.setHours(0, 0, 0, 0)
       responseDeadline.setHours(0, 0, 0, 0)
 
-      // Validate response_deadline <= due_date
-      if (responseDeadline > dueDate) {
-        setError('Tarikh maklum balas mesti sebelum atau sama dengan tarikh akhir tindakan.');
-        setSaving(false);
-        return;
-      }
-
-      // Only non-admins are blocked from editing if dates are in the past
-      if (user.role !== 'admin' && user.role !== 'peneraju_pemeriksaan') {
-        if (dueDate < today || responseDeadline < today) {
-          setError('Tarikh akhir tindakan atau tarikh maklum balas sudah lepas. Sila hubungi admin untuk ubah tarikh.');
+      // Validate response_deadline <= due_date (admin/peneraju only — they set the dates)
+      if (isAdminOrPeneraju && dbResponseDeadlineRaw && dbDueDateRaw) {
+        if (responseDeadline > dueDate) {
+          setError('Tarikh maklum balas mesti sebelum atau sama dengan tarikh akhir tindakan.');
           setSaving(false);
           return;
         }
       }
 
-      // Admin and peneraju can edit even if dates are in the past, but we warn them
-      if ((user.role === 'admin' || user.role === 'peneraju_pemeriksaan') && (dueDate < today || responseDeadline < today)) {
-        console.warn('⚠️ Admin editing past dates:', {
-          due_date: formData.due_date,
-          response_deadline: formData.response_deadline
-        });
+      // Penyelaras (JPN/Bahagian) — block from submitting if deadline has passed
+      if (!isAdminOrPeneraju && (user.role === 'penyelaras_bahagian' || user.role === 'penyelaras_jpn' || user.role === 'penyelaras_jnn')) {
+        const duePast = dueDate < today
+        const respPast = responseDeadline < today
+
+        if (duePast || respPast) {
+          const pastLabels: string[] = []
+          if (duePast) pastLabels.push(`Tarikh Akhir Tindakan (${formatDate(dbDueDateRaw || '')})`)
+          if (respPast) pastLabels.push(`Tarikh Maklum Balas (${formatDate(dbResponseDeadlineRaw || '')})`)
+
+          setError(
+            `${pastLabels.join(' dan ')} sudah lepas. Sila hubungi peneraju/admin untuk melanjutkan tarikh.`
+          );
+          setSaving(false);
+          return;
+        }
+
+        // Validate required date fields exist for penyelaras
+        if (!dbDueDateRaw || !dbResponseDeadlineRaw) {
+          setError('Tarikh akhir tindakan atau tarikh maklum balas belum ditetapkan oleh peneraju. Sila hubungi admin.');
+          setSaving(false);
+          return;
+        }
+      }
+
+      // Admin/peneraju can always edit (even past dates), but warn them
+      if (isAdminOrPeneraju && dbDueDateRaw && dbResponseDeadlineRaw) {
+        if (dueDate < today || responseDeadline < today) {
+          console.warn('⚠️ Admin/peneraju editing past dates:', {
+            due_date: dbDueDateRaw,
+            response_deadline: dbResponseDeadlineRaw
+          });
+        }
       }
 
       // Update syor basic info (only admin/peneraju can edit)
-      if (user.role === 'admin' || user.role === 'peneraju_pemeriksaan') {
+      if (isAdminOrPeneraju) {
         console.log('📝 Updating syor data...', {
           title: formData.title.substring(0, 50),
           pemeriksaan_type: formData.pemeriksaan_type,
@@ -417,65 +482,112 @@ export default function SyorDetailsPage() {
           updated_at: new Date().toISOString()
         }
 
-        const { error: syorError, data: syorResult } = await supabase
-          .from('syor')
-          .update(syorData)
-          .eq('id', syorId)
-          .select()
+        // Use API route with service role to bypass potential RLS on syor table
+        const syorPatchRes = await fetch(`/api/syor/${syorId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ syor: syorData }),
+        })
+        const syorPatchBody = await syorPatchRes.json()
 
-        if (syorError) {
-          console.error('❌ Syor update error:', syorError);
-          throw new Error(`Ralat update syor: ${syorError.message}. ${syorError.hint || ''}`);
+        if (!syorPatchRes.ok) {
+          console.error('❌ Syor update error:', syorPatchBody);
+          throw new Error(`Ralat update syor: ${syorPatchBody.error || syorPatchRes.statusText}`);
         }
 
-        console.log('✅ Syor updated successfully:', syorResult);
+        console.log('✅ Syor updated successfully:', syorPatchBody.data);
       }
 
       // Update status tracking - all roles with canEditTindakan can insert
-      if (canEditTindakan && formData.tindakan_comments.trim()) {
-        const statusEnum = ['belum_selesai', 'dalam_tindakan', 'selesai']
-        const safeStatus = statusEnum.includes(formData.tindakan_status) ? formData.tindakan_status : 'belum_selesai'
+      if (canEditTindakan) {
 
-        const statusData = {
-          status: safeStatus as StatusType,
-          weight: safeStatus === 'belum_selesai' ? 0 : safeStatus === 'dalam_tindakan' ? 0.5 : 1,
-          comments: formData.tindakan_comments.trim(),
-          updated_by: user.id,
-          updated_at: new Date().toISOString()
+        if (isAdminOrPeneraju) {
+          // Admin/peneraju: submit per-entity records for each filled response
+          const records: any[] = []
+          for (const [key, resp] of Object.entries(entityResponses)) {
+            if (!resp.comments.trim() && !resp.status) continue // skip empty entries
+            const statusEnum = ['belum_selesai', 'dalam_tindakan', 'selesai']
+            const safeStatus = statusEnum.includes(resp.status) ? resp.status : 'belum_selesai'
+            // Resolve entity IDs from the key
+            const isJpnKey = key.startsWith('jpn-')
+            const entityId = key.replace(/^(jpn|dept)-/, '')
+            const matchingSt = syor.status_tracking?.find(st =>
+              isJpnKey ? st.assigned_jpn?.id === entityId : st.assigned_department?.id === entityId
+            )
+            if (!matchingSt) continue
+            records.push({
+              syor_id: syorId,
+              department_id: isJpnKey ? null : (matchingSt.assigned_department?.id || null),
+              jpn_id: isJpnKey ? (matchingSt.assigned_jpn?.id || null) : null,
+              status: safeStatus as StatusType,
+              weight: safeStatus === 'belum_selesai' ? 0 : safeStatus === 'dalam_tindakan' ? 0.5 : 1,
+              comments: resp.comments.trim() || '-',
+              updated_by: user.id,
+              updated_at: new Date().toISOString()
+            })
+          }
+          if (records.length > 0) {
+            const statusResponse = await fetch('/api/status-tracking', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ records }),
+            })
+            if (!statusResponse.ok) {
+              const errBody = await statusResponse.json().catch(() => ({}))
+              throw new Error(errBody.error || 'Gagal simpan status tindakan')
+            }
+          }
+        } else if (formData.tindakan_comments.trim()) {
+          // Penyelaras: single response for their own entity
+          const statusEnum = ['belum_selesai', 'dalam_tindakan', 'selesai']
+          const safeStatus = statusEnum.includes(formData.tindakan_status) ? formData.tindakan_status : 'belum_selesai'
+          const departmentId = user.role === 'penyelaras_bahagian' ? (user.department_id || null) : null
+          const jpnId = (user.role === 'penyelaras_jpn' || user.role === 'penyelaras_jnn') ? (user.jpn_id || null) : null
+          const statusResponse = await fetch('/api/status-tracking', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              records: [{
+                syor_id: syorId,
+                department_id: departmentId,
+                jpn_id: jpnId,
+                status: safeStatus as StatusType,
+                weight: safeStatus === 'belum_selesai' ? 0 : safeStatus === 'dalam_tindakan' ? 0.5 : 1,
+                comments: formData.tindakan_comments.trim(),
+                updated_by: user.id,
+                updated_at: new Date().toISOString()
+              }]
+            }),
+          })
+          if (!statusResponse.ok) {
+            const errBody = await statusResponse.json().catch(() => ({}))
+            throw new Error(errBody.error || 'Gagal simpan status tindakan')
+          }
         }
-
-        // Determine department/jpn association based on role
-        // admin/peneraju_pemeriksaan have no department/jpn (both null - allowed by updated constraint)
-        const departmentId = user.role === 'penyelaras_bahagian' ? (user.department_id || null) : null
-        const jpnId = (user.role === 'penyelaras_jpn' || user.role === 'penyelaras_jnn') ? (user.jpn_id || null) : null
-
-        // Always INSERT (not UPSERT) so every submission creates a new history record
-        // This allows full history tracking for all roles.
-        let statusError = null
-
-        const { error } = await supabase
-          .from('status_tracking')
-          .insert([{
-            syor_id: syorId,
-            department_id: departmentId,
-            jpn_id: jpnId,
-            ...statusData
-          }])
-        statusError = error
-
-        if (statusError) throw statusError
       }
 
       setSuccess('Syor berjaya dikemas kini!')
       setError(null)
       setIsEditing(false)
+      setEntityResponses({})
 
       // Send email notification to penyelaras when peneraju/admin submits tindakan
+      const hasEntityResponses = Object.values(entityResponses).some(r => r.comments.trim())
       if (
         (user.role === 'admin' || user.role === 'peneraju_pemeriksaan') &&
         canEditTindakan &&
-        formData.tindakan_comments.trim()
+        hasEntityResponses
       ) {
+        const summaryComments = Object.entries(entityResponses)
+          .filter(([, r]) => r.comments.trim())
+          .map(([key, r]) => {
+            const st = syor.status_tracking?.find(s =>
+              key.startsWith('jpn-') ? s.assigned_jpn?.id === key.replace('jpn-', '') : s.assigned_department?.id === key.replace('dept-', '')
+            )
+            const entityName = st?.assigned_jpn?.name || st?.assigned_department?.name || key
+            return `[${entityName}] ${r.comments.trim()}`
+          })
+          .join('\n')
         fetch('/api/syor/notify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -483,8 +595,8 @@ export default function SyorDetailsPage() {
             type: 'tindakan',
             syorId,
             creatorName: user.name,
-            tindakanComments: formData.tindakan_comments.trim(),
-            tindakanStatus: formData.tindakan_status,
+            tindakanComments: summaryComments,
+            tindakanStatus: 'dalam_tindakan',
           }),
         }).catch((err) => console.warn('⚠️ Email notify failed (non-blocking):', err))
       }
@@ -496,20 +608,24 @@ export default function SyorDetailsPage() {
         formData.tindakan_comments.trim() &&
         syor.created_by
       ) {
-        supabase
-          .from('notifications')
-          .insert([{
-            user_id: syor.created_by,
-            syor_id: syorId,
-            type: 'status_update',
-            title: `Respons Baharu: ${syor.title}`,
-            message: `${user.name || 'Penyelaras'} telah memberi maklum balas: "${formData.tindakan_comments.trim().slice(0, 100)}"`,
-            read: false,
-          }])
-          .then(({ error: notifErr }) => {
-            if (notifErr) console.warn('⚠️ Bell notify to creator failed (non-blocking):', notifErr.message)
-            else console.log('🔔 Bell notification sent to creator')
-          })
+        // Use API route to bypass notifications RLS (custom auth = auth.uid() is null)
+        fetch('/api/notifications', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            notification: {
+              user_id: syor.created_by,
+              syor_id: syorId,
+              type: 'status_update',
+              title: `Respons Baharu: ${syor.title}`,
+              message: `${user.name || 'Penyelaras'} telah memberi maklum balas: "${formData.tindakan_comments.trim().slice(0, 100)}"`,
+              read: false,
+            }
+          }),
+        }).then(res => {
+          if (!res.ok) res.json().then(b => console.warn('⚠️ Bell notify to creator failed (non-blocking):', b.error))
+          else console.log('🔔 Bell notification sent to creator')
+        }).catch(err => console.warn('⚠️ Bell notify to creator failed (non-blocking):', err))
       }
       
       console.log('✅ Save completed successfully');
@@ -761,6 +877,56 @@ export default function SyorDetailsPage() {
     ? [...syor.status_tracking].sort((a, b) => new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime())[0]
     : undefined
 
+  // Build per-entity (JPN/Bahagian) latest status map
+  const latestPerEntityMap = new Map<string, NonNullable<typeof latestStatus>>()
+  if (Array.isArray(syor.status_tracking)) {
+    const sorted = [...syor.status_tracking].sort(
+      (a, b) => new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime()
+    )
+    for (const st of sorted) {
+      const key = st.assigned_jpn?.id
+        ? `jpn-${st.assigned_jpn.id}`
+        : st.assigned_department?.id
+        ? `dept-${st.assigned_department.id}`
+        : null
+      if (key && !latestPerEntityMap.has(key)) latestPerEntityMap.set(key, st)
+    }
+  }
+  const entityLatestList = Array.from(latestPerEntityMap.values())
+
+  // Overall status: "Selesai" only if ALL entities replied "selesai", else aggregate
+  const overallStatus: StatusType =
+    entityLatestList.length === 0
+      ? 'belum_selesai'
+      : entityLatestList.every(s => s.status === 'selesai')
+      ? 'selesai'
+      : entityLatestList.some(s => s.status === 'dalam_tindakan' || s.status === 'selesai')
+      ? 'dalam_tindakan'
+      : 'belum_selesai'
+
+  const selesaiCount = entityLatestList.filter(s => s.status === 'selesai').length
+  const totalEntities = entityLatestList.length
+
+  // User's own entity latest (for penyelaras view)
+  const userLatestStatus = user
+    ? entityLatestList.find(st =>
+        (user.role === 'penyelaras_jpn' || user.role === 'penyelaras_jnn')
+          ? st.assigned_jpn?.id === user.jpn_id
+          : user.role === 'penyelaras_bahagian'
+          ? st.assigned_department?.id === user.department_id
+          : false
+      ) ?? null
+    : null
+
+  // Show reminder if penyelaras uploaded a document but hasn't submitted a proper response
+  const DEFAULT_AUTO_COMMENT = 'Syor baharu telah dicipta dan menunggu tindakan.'
+  const hasProperResponse = userLatestStatus &&
+    userLatestStatus.status !== 'belum_selesai' &&
+    userLatestStatus.comments &&
+    userLatestStatus.comments !== DEFAULT_AUTO_COMMENT
+  const isPenyelaras = user?.role === 'penyelaras_bahagian' || user?.role === 'penyelaras_jpn' || user?.role === 'penyelaras_jnn'
+  const showUploadReminderBanner = isPenyelaras && documents.length > 0 && !hasProperResponse
+
   return (
     <div className="min-h-screen" style={{ background: 'linear-gradient(135deg, #0f1629 0%, #1a2236 50%, #0f1629 100%)' }}>
       <DashboardHeader />
@@ -808,7 +974,7 @@ export default function SyorDetailsPage() {
                 ) : (
                   <>
                     <button
-                      onClick={() => setIsEditing(false)}
+                      onClick={() => { setIsEditing(false); setEntityResponses({}) }}
                       className="px-6 py-3 border border-slate-500 text-slate-300 rounded-lg hover:bg-slate-600/30 transition-all font-medium"
                     >
                       Batal
@@ -846,13 +1012,15 @@ export default function SyorDetailsPage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <span 
-                    className={`cloudpeak-badge px-4 py-2 text-sm font-medium rounded-full ${getStatusColor((latestStatus?.status || 'belum_selesai') as StatusType)}`}
+                    className={`cloudpeak-badge px-4 py-2 text-sm font-medium rounded-full ${getStatusColor(overallStatus)}`}
                   >
-                    {getStatusText((latestStatus?.status || 'belum_selesai') as StatusType)}
+                    {getStatusText(overallStatus)}
                   </span>
-                  <span className="text-sm text-slate-400">
-                    Wajaran: <span className="text-white font-medium">{latestStatus?.weight || 0}</span>
-                  </span>
+                  {totalEntities > 0 && (
+                    <span className="text-sm text-slate-400">
+                      Selesai: <span className="text-white font-medium">{selesaiCount}/{totalEntities}</span> JPN/Bahagian
+                    </span>
+                  )}
                 </div>
                 <div className="text-sm text-slate-400">
                   ID: <span className="text-white font-mono">{syor.id}</span>
@@ -1102,77 +1270,200 @@ export default function SyorDetailsPage() {
                 </div>
               </div>
 
-              {/* Action Section - For Penyelaras */}
+              {/* Action Section */}
+              {showUploadReminderBanner && !isEditing && (
+                <div className="border-t border-amber-500/30 pt-6 mb-2">
+                  <div className="flex items-start gap-3 bg-amber-500/10 border border-amber-500/40 rounded-xl px-4 py-4">
+                    <span className="text-2xl mt-0.5">⚠️</span>
+                    <div>
+                      <p className="text-amber-300 font-semibold text-sm mb-1">Respon Belum Dihantar</p>
+                      <p className="text-amber-200/80 text-sm">Anda telah memuat naik dokumen sokongan tetapi <strong>belum menghantar Tindakan &amp; Maklum Balas</strong>. Status &ldquo;Selesai&rdquo; tidak akan dicapture oleh sistem sehingga respon dihantar.</p>
+                      <p className="text-amber-300/70 text-xs mt-2">👉 Klik butang <strong>Edit</strong> di bawah, isi status dan maklum balas, kemudian klik <strong>Simpan</strong>.</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {(canEdit || canEditTindakan) && (
                 <div className="border-t border-slate-700/30 pt-8">
                   <h3 className="text-xl font-semibold text-white mb-6">
-                    Tindakan & Maklum Balas
-                    {!canEditTindakan && (
-                      <span className="ml-2 text-sm text-slate-400 font-normal">
-                        (Hanya Penyelaras boleh mengedit)
-                      </span>
-                    )}
+                    Tindakan &amp; Maklum Balas
                   </h3>
-                  
-                  <div className="space-y-6">
-                    {/* Status Selection */}
-                    <div>
-                      <label className="block text-sm font-medium text-white mb-3">
-                        Status Tindakan
-                      </label>
-                      {isEditing && canEditTindakan ? (
-                        <select
-                          name="tindakan_status"
-                          value={formData.tindakan_status}
-                          onChange={handleInputChange}
-                          className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                        >
-                          <option value="belum_selesai">Belum Selesai</option>
-                          <option value="dalam_tindakan">Dalam Tindakan</option>
-                          <option value="selesai">Selesai</option>
-                        </select>
+
+                  {/* VIEW MODE — admin/peneraju: per-entity summary */}
+                  {!isEditing && (user?.role === 'admin' || user?.role === 'peneraju_pemeriksaan') && (
+                    <div className="space-y-3">
+                      {entityLatestList.length === 0 ? (
+                        <p className="text-slate-400 text-sm">Tiada maklum balas lagi.</p>
                       ) : (
-                        <span 
-                          className={`px-3 py-1 text-sm font-medium rounded-full ${getStatusColor((latestStatus?.status || 'belum_selesai') as StatusType)}`}
-                        >
-                          {getStatusText((latestStatus?.status || 'belum_selesai') as StatusType)}
-                        </span>
+                        entityLatestList.map((st) => {
+                          const entityName = st.assigned_jpn
+                            ? `${st.assigned_jpn.name} (${st.assigned_jpn.state})`
+                            : st.assigned_department
+                            ? `${st.assigned_department.name} (${st.assigned_department.code})`
+                            : '-'
+                          const isJpn = !!st.assigned_jpn
+                          return (
+                            <div key={st.id} className="bg-slate-800/40 rounded-lg border border-slate-700/40 p-4">
+                              <div className="flex items-center gap-3 mb-2">
+                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full border ${isJpn ? 'bg-purple-500/20 text-purple-300 border-purple-500/30' : 'bg-blue-500/20 text-blue-300 border-blue-500/30'}`}>
+                                  {isJpn ? '🏛️' : '🏢'} {entityName}
+                                </span>
+                                <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${getStatusColor((st.status || 'belum_selesai') as StatusType)}`}>
+                                  {getStatusText((st.status || 'belum_selesai') as StatusType)}
+                                </span>
+                              </div>
+                              <p className="text-sm text-slate-200">
+                                {!st.comments || st.comments === '-' ? <span className="text-slate-500 italic">Tiada maklum balas</span> : st.comments}
+                              </p>
+                              {st.updated_at && (
+                                <p className="text-xs text-slate-400 mt-1.5">
+                                  {formatDate(st.updated_at)} oleh {st.updater?.name || '-'}
+                                </p>
+                              )}
+                            </div>
+                          )
+                        })
                       )}
                     </div>
+                  )}
 
-                    {/* Comments */}
-                    <div>
-                      <label className="block text-sm font-medium text-white mb-3">
-                        Maklum Balas Tindakan
-                      </label>
-                      {isEditing && canEditTindakan ? (
-                        <textarea
-                          name="tindakan_comments"
-                          value={formData.tindakan_comments}
-                          onChange={handleInputChange}
-                          rows={4}
-                          className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-slate-400"
-                          placeholder="Masukkan maklum balas tindakan yang telah diambil..."
-                        />
-                      ) : (
+                  {/* VIEW MODE — penyelaras: own entity only */}
+                  {!isEditing && user && user.role !== 'admin' && user.role !== 'peneraju_pemeriksaan' && (
+                    <div className="space-y-4">
+                      <div>
+                        <label className="block text-sm font-medium text-white mb-2">Status Tindakan (Anda)</label>
+                        <span className={`px-3 py-1 text-sm font-medium rounded-full ${getStatusColor((userLatestStatus?.status || 'belum_selesai') as StatusType)}`}>
+                          {getStatusText((userLatestStatus?.status || 'belum_selesai') as StatusType)}
+                        </span>
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-white mb-2">Maklum Balas Tindakan (Anda)</label>
                         <div className="bg-slate-800/30 p-4 rounded-lg border border-slate-700/30">
                           <p className="text-slate-200">
-                            {!latestStatus?.comments || latestStatus.comments === '-' ? 'Tidak Berkaitan' : latestStatus.comments}
+                            {!userLatestStatus?.comments || userLatestStatus.comments === '-'
+                              ? 'Belum ada maklum balas dihantar'
+                              : userLatestStatus.comments}
                           </p>
-                          {latestStatus?.updated_at && (
+                          {userLatestStatus?.updated_at && (
                             <p className="text-sm text-slate-400 mt-2">
-                              Dikemas kini pada {formatDate(latestStatus.updated_at)} oleh {latestStatus.updater?.name}
+                              Dikemas kini pada {formatDate(userLatestStatus.updated_at)} oleh {userLatestStatus.updater?.name}
                             </p>
                           )}
                         </div>
-                      )}
-                      {!canEditTindakan && (
-                        <p className="text-xs text-amber-300 mt-1">
-                          💡 Hanya penyelaras bahagian/JPN yang ditugaskan boleh mengedit maklum balas tindakan
-                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* EDIT MODE — form for submitting new response */}
+                  {isEditing && canEditTindakan && (
+                    <div className="space-y-6">
+
+                      {/* Admin / Peneraju — per-entity response panels */}
+                      {(user?.role === 'admin' || user?.role === 'peneraju_pemeriksaan') ? (
+                        <div className="space-y-4">
+                          <p className="text-sm text-slate-400">
+                            Hantar respon kepada setiap JPN / Bahagian secara berasingan. Biarkan kosong untuk skip.
+                          </p>
+                          {entityLatestList.length === 0 ? (
+                            <p className="text-slate-400 text-sm italic">Tiada entiti yang ditugaskan.</p>
+                          ) : (
+                            entityLatestList.map((st) => {
+                              const isJpn = !!st.assigned_jpn
+                              const entityKey = isJpn
+                                ? `jpn-${st.assigned_jpn!.id}`
+                                : `dept-${st.assigned_department!.id}`
+                              const entityName = isJpn
+                                ? `${st.assigned_jpn!.name} (${st.assigned_jpn!.state})`
+                                : `${st.assigned_department!.name} (${st.assigned_department!.code})`
+                              const resp = entityResponses[entityKey]
+                              return (
+                                <div key={entityKey} className="bg-slate-800/40 border border-slate-700/40 rounded-xl p-5 space-y-4">
+                                  {/* Entity header */}
+                                  <div className="flex items-center gap-3">
+                                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border ${isJpn ? 'bg-purple-500/20 text-purple-300 border-purple-500/30' : 'bg-blue-500/20 text-blue-300 border-blue-500/30'}`}>
+                                      {isJpn ? '🏛️' : '🏢'} {entityName}
+                                    </span>
+                                    {/* Current status */}
+                                    <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${getStatusColor((st.status || 'belum_selesai') as StatusType)}`}>
+                                      Semasa: {getStatusText((st.status || 'belum_selesai') as StatusType)}
+                                    </span>
+                                  </div>
+                                  {/* Previous comments preview */}
+                                  {st.comments && st.comments !== '-' && (
+                                    <div className="bg-slate-900/40 rounded-lg p-3 border-l-2 border-slate-600">
+                                      <p className="text-xs text-slate-400 mb-1">Respon terakhir dari {st.updater?.name || 'penyelaras'}:</p>
+                                      <p className="text-sm text-slate-300 line-clamp-2">{st.comments}</p>
+                                    </div>
+                                  )}
+                                  {/* New response fields */}
+                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                    <div>
+                                      <label className="block text-xs font-medium text-slate-300 mb-1.5">Status Baharu</label>
+                                      <select
+                                        value={resp?.status || ''}
+                                        onChange={e => updateEntityResponse(entityKey, 'status', e.target.value)}
+                                        className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-sm text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                      >
+                                        <option value="">— Tidak ubah —</option>
+                                        <option value="belum_selesai">Belum Selesai</option>
+                                        <option value="dalam_tindakan">Dalam Tindakan</option>
+                                        <option value="selesai">Selesai</option>
+                                      </select>
+                                    </div>
+                                    <div className="sm:col-span-2">
+                                      <label className="block text-xs font-medium text-slate-300 mb-1.5">Respon / Catatan Baharu <span className="text-slate-500">(biarkan kosong untuk skip)</span></label>
+                                      <textarea
+                                        value={resp?.comments || ''}
+                                        onChange={e => updateEntityResponse(entityKey, 'comments', e.target.value)}
+                                        rows={3}
+                                        className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                                        placeholder={`Masukkan respon untuk ${entityName}...`}
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
+                              )
+                            })
+                          )}
+                        </div>
+                      ) : (
+                        /* Penyelaras — single response for own entity */
+                        <div className="space-y-4">
+                          <div>
+                            <label className="block text-sm font-medium text-white mb-3">Status Tindakan (Hantar Baharu)</label>
+                            <select
+                              name="tindakan_status"
+                              value={formData.tindakan_status}
+                              onChange={handleInputChange}
+                              className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
+                            >
+                              <option value="belum_selesai">Belum Selesai</option>
+                              <option value="dalam_tindakan">Dalam Tindakan</option>
+                              <option value="selesai">Selesai</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-white mb-3">Maklum Balas Tindakan</label>
+                            <textarea
+                              name="tindakan_comments"
+                              value={formData.tindakan_comments}
+                              onChange={handleInputChange}
+                              rows={4}
+                              className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-slate-400"
+                              placeholder="Masukkan maklum balas tindakan yang telah diambil..."
+                            />
+                          </div>
+                        </div>
                       )}
                     </div>
-                  </div>
+                  )}
+
+                  {!canEditTindakan && !isEditing && (
+                    <p className="text-xs text-amber-300 mt-2">
+                      💡 Hanya penyelaras bahagian/JPN yang ditugaskan boleh mengedit maklum balas tindakan
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -1196,6 +1487,12 @@ export default function SyorDetailsPage() {
                       syorId={syorId}
                       onUploadSuccess={handleDocumentUpload}
                     />
+                    {showUploadReminderBanner && (
+                      <p className="mt-2 text-xs text-amber-400 flex items-center gap-1.5">
+                        <span>⚠️</span>
+                        <span>Dokumen berjaya dimuat naik. Sila isi <strong>Tindakan &amp; Maklum Balas</strong> dan klik Simpan untuk rekodkan status anda.</span>
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -1204,6 +1501,9 @@ export default function SyorDetailsPage() {
                   documents={documents}
                   onDocumentDeleted={handleDocumentDeleted}
                   canDelete={user?.role === 'admin'}
+                  userRole={user?.role}
+                  userDeptId={user?.department_id}
+                  userJpnId={user?.jpn_id}
                 />
               </div>
 
@@ -1219,7 +1519,19 @@ export default function SyorDetailsPage() {
                     )}
                   </div>
                   <div className="space-y-4">
-                    {syor.status_tracking.map((status) => (
+                    {syor.status_tracking.filter((status) => {
+                      // Admin & peneraju see all entries
+                      if (!user) return false
+                      if (user.role === 'admin' || user.role === 'peneraju_pemeriksaan') return true
+                      // Penyelaras bahagian — only their department's entries
+                      if (user.role === 'penyelaras_bahagian') return status.assigned_department?.id === user.department_id
+                      // Penyelaras JPN/JNN — only their JPN's entries (JNN: all JPNs in zone)
+                      if (user.role === 'penyelaras_jpn' || user.role === 'penyelaras_jnn') {
+                        const ids = (user.role === 'penyelaras_jnn' && jnnZoneJpnIdsRef.current.length > 0) ? jnnZoneJpnIdsRef.current : [user.jpn_id]
+                        return ids.includes(status.assigned_jpn?.id)
+                      }
+                      return true
+                    }).map((status) => (
                       <div key={status.id} className="flex items-start gap-4 p-4 bg-slate-800/30 rounded-lg border border-slate-700/30">
                         <div className="flex-shrink-0">
                           <span 
@@ -1229,7 +1541,22 @@ export default function SyorDetailsPage() {
                           </span>
                         </div>
                         <div className="flex-1">
-                          <p className="text-sm text-slate-200">{status.comments}</p>
+                          {/* Target label — which Bahagian/JPN this entry belongs to */}
+                          {(status.assigned_department || status.assigned_jpn) && (
+                            <div className="mb-1.5">
+                              {status.assigned_department && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-500/20 text-blue-300 text-xs rounded-full border border-blue-500/30">
+                                  🏢 {status.assigned_department.name} ({status.assigned_department.code})
+                                </span>
+                              )}
+                              {status.assigned_jpn && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-500/20 text-purple-300 text-xs rounded-full border border-purple-500/30">
+                                  🏛️ {status.assigned_jpn.name} ({status.assigned_jpn.state})
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          <RichTextRenderer text={status.comments || ''} className="text-slate-200" />
                           <p className="text-xs text-slate-400 mt-1">
                             {formatDate(status.updated_at)} oleh {status.updater?.name}
                             {(() => {

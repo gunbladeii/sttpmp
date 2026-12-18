@@ -7,6 +7,7 @@
     "dev": "npm run clean && next dev",
     "dev:fast": "next dev",
     "dev:turbo": "next dev --turbopack",
+    "prebuild": "node scripts/update-version.js",
     "build": "next build",
     "build:prod": "SKIP_ENV_VALIDATION=true next build",
     "start": "next start",
@@ -35,6 +36,7 @@
     "react-dom": "19.1.2",
     "recharts": "^3.3.0",
     "tailwind-merge": "^3.3.1",
+    "xlsx": "^0.18.5",
     "zod": "^4.1.13"
   },
   "devDependencies": {

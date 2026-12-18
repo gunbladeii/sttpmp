@@ -1,5 +1,57 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase';
+import { createClient } from '@supabase/supabase-js';
+import '@/lib/ssl-fix';
+
+/**
+ * PATCH /api/syor/[id]
+ * Update syor fields using service role (bypasses RLS).
+ * Body: partial syor object to update.
+ */
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id: syorId } = await params;
+    if (!syorId) {
+      return NextResponse.json({ error: 'Syor ID diperlukan' }, { status: 400 });
+    }
+
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!supabaseUrl || !supabaseServiceKey) {
+      return NextResponse.json({ error: 'Server configuration error' }, { status: 500 });
+    }
+
+    const body = await request.json();
+    const { syor } = body as { syor?: Record<string, unknown> };
+    if (!syor || Object.keys(syor).length === 0) {
+      return NextResponse.json({ error: 'Data kemaskini diperlukan' }, { status: 400 });
+    }
+
+    const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+
+    const { data, error } = await supabase
+      .from('syor')
+      .update(syor)
+      .eq('id', syorId)
+      .select()
+      .single();
+
+    if (error) {
+      console.error('❌ syor PATCH error:', error);
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ success: true, data });
+  } catch (err) {
+    console.error('❌ /api/syor/[id] PATCH error:', err);
+    return NextResponse.json({ error: 'Ralat server' }, { status: 500 });
+  }
+}
 
 /**
  * DELETE /api/syor/[id]

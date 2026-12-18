@@ -4,6 +4,7 @@ import "./globals.css";
 import { ThemeProvider } from "next-themes";
 import { AuthProvider } from '@/hooks/useAuthSimple'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import UpdateBanner from '@/components/UpdateBanner'
 
 // MYDS Typography Guidelines
 // Poppins for headings (h1-h6)
@@ -37,6 +38,7 @@ export default function RootLayout({
       <body
         className={`${poppins.variable} ${inter.variable} font-sans antialiased`}
       >
+        <UpdateBanner />
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"

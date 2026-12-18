@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 import { sendApprovalEmail } from '@/lib/email'
 
@@ -19,7 +18,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Verify user is admin
-    const { data: userData, error: roleError } = await supabase
+    const { data: userData, error: roleError } = await supabaseAdmin
       .from('users')
       .select('role, is_active, is_approved')
       .eq('email', userEmail)
@@ -39,25 +38,24 @@ export async function POST(request: NextRequest) {
     }
 
     // Update the user record to approve and activate them (for real users)
+    // Always null out department_id and jpn_id first to satisfy check_role_assignment constraint,
+    // then set the correct field based on the assigned role
     const updateData: any = {
       is_approved: true,
       is_active: true,
       role: assignedRole,
-      email_verified: true
+      email_verified: true,
+      department_id: null,
+      jpn_id: null,
+      sector: null,
     }
 
-    // Add sector for peneraju_pemeriksaan
+    // Set role-specific assignment fields
     if (assignedRole === 'peneraju_pemeriksaan' && sector) {
       updateData.sector = sector
-    }
-
-    // Add department_id for penyelaras_bahagian
-    if (assignedRole === 'penyelaras_bahagian' && department_id) {
+    } else if (assignedRole === 'penyelaras_bahagian' && department_id) {
       updateData.department_id = department_id
-    }
-
-    // Add jpn_id for penyelaras_jpn and penyelaras_jnn
-    if ((assignedRole === 'penyelaras_jpn' || assignedRole === 'penyelaras_jnn') && jpn_id) {
+    } else if ((assignedRole === 'penyelaras_jpn' || assignedRole === 'penyelaras_jnn') && jpn_id) {
       updateData.jpn_id = jpn_id
     }
 

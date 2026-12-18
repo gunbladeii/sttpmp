@@ -34,8 +34,12 @@ export default function LoginPage() {
 
   const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || ''
 
-  // Wait for reCAPTCHA to load
+  // Wait for reCAPTCHA to load (skip if no siteKey configured)
   useEffect(() => {
+    if (!siteKey) {
+      setRecaptchaReady(true)
+      return
+    }
     if (typeof window !== 'undefined' && window.grecaptcha) {
       window.grecaptcha.ready(() => {
         setRecaptchaReady(true)
@@ -61,8 +65,10 @@ export default function LoginPage() {
     }
 
     try {
-      // Get reCAPTCHA token
-      const token = await window.grecaptcha.execute(siteKey, { action: 'login' })
+      // Skip reCAPTCHA if siteKey not configured (API has fallback)
+      const token = siteKey
+        ? await window.grecaptcha.execute(siteKey, { action: 'login' })
+        : 'bypass'
       
       // Verify token with our API
       const response = await fetch('/api/verify-recaptcha', {
@@ -115,18 +121,20 @@ export default function LoginPage() {
 
   return (
     <>
-      {/* Load reCAPTCHA script */}
-      <Script
-        src={`https://www.google.com/recaptcha/api.js?render=${siteKey}`}
-        strategy="lazyOnload"
-        onLoad={() => {
-          if (window.grecaptcha) {
-            window.grecaptcha.ready(() => {
-              setRecaptchaReady(true)
-            })
-          }
-        }}
-      />
+      {/* Load reCAPTCHA script only when siteKey is configured */}
+      {siteKey && (
+        <Script
+          src={`https://www.google.com/recaptcha/api.js?render=${siteKey}`}
+          strategy="lazyOnload"
+          onLoad={() => {
+            if (window.grecaptcha) {
+              window.grecaptcha.ready(() => {
+                setRecaptchaReady(true)
+              })
+            }
+          }}
+        />
+      )}
 
       <div className="min-h-screen flex items-center justify-center py-8 sm:py-12 px-4 sm:px-6 relative overflow-hidden">
         {/* Background Image with Dark Overlay */}
@@ -202,7 +210,7 @@ export default function LoginPage() {
                 value={formData.email}
                 onChange={handleInputChange}
                 className="w-full px-3 sm:px-4 py-2.5 sm:py-3 border border-slate-600 bg-slate-800/50 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-sm sm:text-base"
-                placeholder="nama@moe.gov.my / nama@ipgm.edu.my"
+                placeholder="nama@moe.gov.my / nama@ipgm.edu.my / nama@iab.moe.gov.my"
               />
             </div>
 
@@ -304,7 +312,7 @@ export default function LoginPage() {
                     Syarat-syarat Login:
                   </p>
                   <ul className="text-sm text-blue-300 list-disc list-inside space-y-1 leading-relaxed">
-                    <li>Email dengan domain @moe.gov.my atau @ipgm.edu.my</li>
+                    <li>Email dengan domain @moe.gov.my, @ipgm.edu.my atau @iab.moe.gov.my</li>
                     <li>Akaun mesti telah diluluskan oleh Administrator</li>
                     <li>Akaun mesti aktif dalam sistem</li>
                   </ul>

@@ -10,6 +10,7 @@ interface RegistrationRequest {
   id: string
   email: string
   name: string
+  requested_role?: string | null
   department_name?: string
   jpn_name?: string
   department_id?: string
@@ -109,13 +110,7 @@ export default function AdminManagementPage() {
       
       if (response.ok) {
         const data = await response.json()
-        // Remove any test/dummy data for clean production state
-        const cleanData = data.filter((reg: RegistrationRequest) => 
-          !reg.name.toLowerCase().includes('test') && 
-          !reg.name.toLowerCase().includes('dummy') &&
-          !reg.email.toLowerCase().includes('test')
-        )
-        setRegistrations(cleanData)
+        setRegistrations(data)
       } else {
         const errorData = await response.json()
         setError(errorData.error || 'Gagal memuatkan pendaftaran')
@@ -292,7 +287,7 @@ export default function AdminManagementPage() {
           <div className="cloudpeak-card p-8">
             <h3 className="text-sm font-medium text-slate-400">Pengguna Domain Dibenarkan</h3>
             <p className="text-3xl font-bold text-green-400">
-              {registrations.filter(r => r.email.includes('@moe.gov.my') || r.email.includes('@ipgm.edu.my')).length}
+              {registrations.filter(r => r.email.includes('@moe.gov.my') || r.email.includes('@ipgm.edu.my') || r.email.includes('@iab.moe.gov.my')).length}
             </p>
           </div>
           <div className="cloudpeak-card p-8">
@@ -359,6 +354,11 @@ export default function AdminManagementPage() {
                           {registration.department_name ? 'Bahagian' : 
                            registration.jpn_name ? 'JPN' : 'Individu'}
                         </div>
+                        {registration.requested_role && (
+                          <div className="text-xs text-blue-400 mt-0.5">
+                            Dimohon: {registration.requested_role.replace(/_/g, ' ')}
+                          </div>
+                        )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className={`cloudpeak-badge inline-flex px-3 py-1 text-xs font-semibold rounded-full ${

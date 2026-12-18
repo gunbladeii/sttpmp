@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 
 export async function GET(request: NextRequest) {
@@ -12,7 +11,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Verify user is admin
-    const { data: userData, error: roleError } = await supabase
+    const { data: userData, error: roleError } = await supabaseAdmin
       .from('users')
       .select('role, is_active, is_approved')
       .eq('email', userEmail)
@@ -23,43 +22,35 @@ export async function GET(request: NextRequest) {
     }
 
     // Fetch pending registrations using admin client
-    try {
-      const { data: registrations, error: regError } = await supabaseAdmin
-        .from('users')
-        .select('id, email, name, created_at')
-        .eq('is_approved', false)
+    const { data: registrations, error: regError } = await supabaseAdmin
+      .from('users')
+      .select(`
+        id, email, name, created_at, requested_role, department_id, jpn_id,
+        department:department_id(name, code),
+        jpn:jpn_id(name, state)
+      `)
+      .eq('is_approved', false)
+      .order('created_at', { ascending: true })
 
-      // If we have real pending registrations, return them
-      if (!regError && registrations && registrations.length > 0) {
-        const formattedRegistrations = registrations.map(reg => ({
-          id: reg.id,
-          email: reg.email,
-          name: reg.name,
-          department_name: null,
-          jpn_name: null,
-          requested_at: reg.created_at,
-          days_waiting: Math.floor((Date.now() - new Date(reg.created_at).getTime()) / (1000 * 60 * 60 * 24))
-        }))
-        return NextResponse.json(formattedRegistrations)
-      }
-    } catch (error) {
-      console.log('Error fetching registrations:', error)
+    if (regError) {
+      console.error('Error fetching registrations:', regError)
+      return NextResponse.json({ error: 'Gagal memuatkan senarai pendaftaran' }, { status: 500 })
     }
 
-    // Return mock data for now (using proper UUID format)
-    const mockRegistrations = [
-      {
-        id: '550e8400-e29b-41d4-a716-446655440001', // Valid UUID format
-        email: 'test.user@moe.gov.my',
-        name: 'Test User Pendaftaran',
-        department_name: 'BPPDP',
-        jpn_name: null,
-        requested_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), // 2 days ago
-        days_waiting: 2
-      }
-    ]
+    const formattedRegistrations = (registrations || []).map((reg: any) => ({
+      id: reg.id,
+      email: reg.email,
+      name: reg.name,
+      requested_role: reg.requested_role || null,
+      department_name: reg.department?.name || null,
+      department_id: reg.department_id || null,
+      jpn_name: reg.jpn ? `${reg.jpn.name}${reg.jpn.state ? ` (${reg.jpn.state})` : ''}` : null,
+      jpn_id: reg.jpn_id || null,
+      requested_at: reg.created_at,
+      days_waiting: Math.floor((Date.now() - new Date(reg.created_at).getTime()) / (1000 * 60 * 60 * 24))
+    }))
 
-    return NextResponse.json(mockRegistrations)
+    return NextResponse.json(formattedRegistrations)
     
   } catch (error) {
     console.error('API error:', error)

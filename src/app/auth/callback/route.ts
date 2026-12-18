@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
         console.log('✅ User authenticated:', data.user.email)
         
         // Check if user email is from allowed domain
-        const allowedDomains = ['@moe.gov.my', '@ipgm.edu.my']
+        const allowedDomains = ['@moe.gov.my', '@ipgm.edu.my', '@iab.moe.gov.my']
         if (!allowedDomains.some((d) => data.user.email?.toLowerCase().endsWith(d))) {
           console.log('❌ Invalid domain:', data.user.email)
           return Response.redirect(`${origin}/login?error=invalid_domain`)

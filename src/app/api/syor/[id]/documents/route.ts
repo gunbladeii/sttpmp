@@ -31,7 +31,11 @@ export async function GET(
         file_size,
         google_drive_link,
         uploaded_at,
-        uploader:uploaded_by(name)
+        department_id,
+        jpn_id,
+        uploader:uploaded_by(name),
+        department:department_id(id, name, code),
+        jpn:jpn_id(id, name, state)
       `)
       .eq('syor_id', syorId)
       .order('uploaded_at', { ascending: false });
@@ -52,7 +56,9 @@ export async function GET(
       fileSize: doc.file_size,
       googleDriveLink: doc.google_drive_link,
       uploadedAt: doc.uploaded_at,
-      uploader: doc.uploader
+      uploader: doc.uploader,
+      department: doc.department || null,
+      jpn: doc.jpn || null,
     })) || [];
 
     return NextResponse.json({ documents });

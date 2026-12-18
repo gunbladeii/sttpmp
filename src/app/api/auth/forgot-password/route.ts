@@ -61,12 +61,40 @@ export async function POST(request: Request) {
       }, { status: 500 })
     }
 
+    // Auto-unblock email from Brevo hard bounce blocklist before sending
+    const brevoKey = process.env.BREVO_API_KEY || ''
+    if (brevoKey && !brevoKey.startsWith('GANTI_')) {
+      try {
+        const encodedEmail = encodeURIComponent(userData.email)
+        const unblockRes = await fetch(
+          `https://api.brevo.com/v3/smtp/blockedContacts/${encodedEmail}`,
+          { method: 'DELETE', headers: { 'api-key': brevoKey } }
+        )
+        if (unblockRes.status === 204) {
+          console.log('🔓 Unblocked email from Brevo hard bounce list:', userData.email)
+        }
+        // 404 = not blocked, which is fine — ignore
+      } catch (unblockErr) {
+        console.warn('⚠️ Could not check/unblock Brevo blocklist:', unblockErr)
+      }
+    }
+
     // Send email via Brevo
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
     const resetUrl = `${appUrl}/reset-password?token=${resetToken}`
 
     console.log('📧 Attempting to send reset email to:', userData.email)
     console.log('🔗 Reset URL:', resetUrl)
+
+    // If Brevo API key not configured, return reset link directly
+    if (!brevoKey || brevoKey.startsWith('GANTI_')) {
+      console.warn('⚠️ BREVO_API_KEY not configured — returning reset link directly')
+      return NextResponse.json({
+        success: true,
+        message: 'Perkhidmatan emel belum dikonfigurasi. Gunakan link berikut untuk reset kata laluan:',
+        resetUrl
+      })
+    }
 
     try {
       const result = await sendEmail({

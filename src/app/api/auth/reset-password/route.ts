@@ -145,9 +145,21 @@ export async function POST(request: Request) {
         console.log('✅ Auth account created successfully:', newAuthUser.user.id);
       }
     } catch (err) {
-      console.error('💥 Critical error during auth sync:', err);
-      // Don't fail the request - password in users table is already updated
-      // User can still contact admin if auth login fails
+      console.error('💥 Auth admin API sync failed, trying SQL fallback:', err);
+      // Fallback: call stored procedure to update auth.users.encrypted_password directly
+      // This is more reliable than the admin API on self-hosted Supabase
+      const { error: rpcError } = await supabase.rpc('sync_auth_password_hash', {
+        p_email: user.email,
+        p_hash: hashedPassword
+      });
+      if (rpcError) {
+        console.error('💥 SQL fallback also failed:', rpcError);
+        return NextResponse.json(
+          { success: false, message: 'Kata laluan tidak dapat dikemaskini sepenuhnya. Sila hubungi admin.' },
+          { status: 500 }
+        );
+      }
+      console.log('✅ SQL fallback sync succeeded for:', user.email);
     }
 
     // Mark token as used

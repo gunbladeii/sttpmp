@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, message: 'Tiada penyelaras aktif dijumpai', emailsSent: 0 })
     }
 
-    const syorUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'https://sttpmp.vercel.app'}/syor/${syorId}`
+    const syorUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'https://strike.myspad-jn.com'}/syor/${syorId}`
     const creatorDisplayName = creatorName || (syor.creator as { name?: string } | null)?.name || 'Peneraju'
 
     const emailsSent: string[] = []

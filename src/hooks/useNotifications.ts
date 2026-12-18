@@ -76,65 +76,60 @@ export function useNotifications() {
 
   // Mark notification as read
   const markAsRead = async (notificationId: string) => {
+    // Optimistic update first
+    setNotifications(prev =>
+      prev.map(n => n.id === notificationId ? { ...n, read: true } : n)
+    )
+    setUnreadCount(prev => Math.max(0, prev - 1))
     try {
-      const { error } = await supabase
-        .from('notifications')
-        .update({ read: true })
-        .eq('id', notificationId)
-
-      if (error) throw error
-
-      // Update local state
-      setNotifications(prev =>
-        prev.map(n => n.id === notificationId ? { ...n, read: true } : n)
-      )
-      setUnreadCount(prev => Math.max(0, prev - 1))
+      const res = await fetch('/api/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notificationId }),
+      })
+      if (!res.ok) throw new Error((await res.json()).error)
     } catch (error) {
       console.error('Error marking notification as read:', error)
+      // Revert optimistic update
+      fetchNotifications()
     }
   }
 
   // Mark all as read
   const markAllAsRead = async () => {
     if (!user) return
-
+    // Optimistic update first
+    setNotifications(prev => prev.map(n => ({ ...n, read: true })))
+    setUnreadCount(0)
     try {
-      const { error } = await supabase
-        .from('notifications')
-        .update({ read: true })
-        .eq('user_id', user.id)
-        .eq('read', false)
-
-      if (error) throw error
-
-      // Update local state
-      setNotifications(prev =>
-        prev.map(n => ({ ...n, read: true }))
-      )
-      setUnreadCount(0)
+      const res = await fetch('/api/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id }),
+      })
+      if (!res.ok) throw new Error((await res.json()).error)
     } catch (error) {
       console.error('Error marking all as read:', error)
+      fetchNotifications()
     }
   }
 
   // Delete notification
   const deleteNotification = async (notificationId: string) => {
+    // Optimistic update first
+    const target = notifications.find(n => n.id === notificationId)
+    setNotifications(prev => prev.filter(n => n.id !== notificationId))
+    if (target && !target.read) setUnreadCount(prev => Math.max(0, prev - 1))
     try {
-      const { error } = await supabase
-        .from('notifications')
-        .delete()
-        .eq('id', notificationId)
-
-      if (error) throw error
-
-      // Update local state
-      setNotifications(prev => prev.filter(n => n.id !== notificationId))
-      setUnreadCount(prev => {
-        const notification = notifications.find(n => n.id === notificationId)
-        return notification && !notification.read ? Math.max(0, prev - 1) : prev
+      const res = await fetch('/api/notifications', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notificationId }),
       })
+      if (!res.ok) throw new Error((await res.json()).error)
     } catch (error) {
       console.error('Error deleting notification:', error)
+      fetchNotifications()
     }
   }
 

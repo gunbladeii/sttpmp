@@ -1,10 +1,18 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import AnnouncementBox from "@/components/AnnouncementBox";
 import { useAnnouncementApi, type Announcement } from "@/hooks/useAnnouncementApi";
 import { useAuth } from "@/hooks/useAuthSimple";
 import TipTapEditor from '@/components/TipTapEditor';
+import { supabase } from '@/lib/supabase';
+
+type BroadcastHistory = {
+  id: string
+  title: string
+  message: string
+  created_at: string
+}
 
 export default function AdminAnnouncementsPage() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -18,6 +26,13 @@ export default function AdminAnnouncementsPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [selectedAnnouncement, setSelectedAnnouncement] = useState<Announcement | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [activeTab, setActiveTab] = useState<'announcements' | 'broadcast'>('announcements');
+  const [broadcastForm, setBroadcastForm] = useState({ title: '', message: '', targetRoles: ['penyelaras_bahagian', 'penyelaras_jpn', 'penyelaras_jnn'] });
+  const [broadcastLoading, setBroadcastLoading] = useState(false);
+  const [broadcastError, setBroadcastError] = useState<string | null>(null);
+  const [broadcastSuccess, setBroadcastSuccess] = useState<string | null>(null);
+  const [broadcastHistory, setBroadcastHistory] = useState<BroadcastHistory[]>([]);
+  const [broadcastHistoryLoading, setBroadcastHistoryLoading] = useState(false);
   const itemsPerPage = 5;
   
   const {
@@ -57,6 +72,77 @@ export default function AdminAnnouncementsPage() {
   async function handlePublish(id: string, published: boolean) {
     const success = await publishAnnouncement(id, published);
     if (success) fetchAnnouncements().then(setAnnouncements);
+  }
+
+  const getAuthHeader = useCallback(async () => {
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    if (!token) throw new Error('Sesi tamat. Sila login semula.');
+    return { Authorization: `Bearer ${token}` };
+  }, []);
+
+  const fetchBroadcastHistory = useCallback(async () => {
+    setBroadcastHistoryLoading(true);
+    try {
+      const headers = await getAuthHeader();
+      const res = await fetch('/api/admin/broadcast-message', { headers });
+      if (res.ok) setBroadcastHistory(await res.json());
+    } catch (e) {
+      console.error('Failed to fetch broadcast history:', e);
+    } finally {
+      setBroadcastHistoryLoading(false);
+    }
+  }, [getAuthHeader]);
+
+  useEffect(() => {
+    if (activeTab === 'broadcast' && user) fetchBroadcastHistory();
+  }, [activeTab, user, fetchBroadcastHistory]);
+
+  async function handleBroadcast(e: React.FormEvent) {
+    e.preventDefault();
+    setBroadcastError(null);
+    setBroadcastSuccess(null);
+    if (!broadcastForm.title.trim() || !broadcastForm.message.trim()) {
+      setBroadcastError('Sila isi tajuk dan mesej.');
+      return;
+    }
+    if (broadcastForm.targetRoles.length === 0) {
+      setBroadcastError('Sila pilih sekurang-kurangnya satu kumpulan sasaran.');
+      return;
+    }
+    setBroadcastLoading(true);
+    try {
+      const headers = { ...(await getAuthHeader()), 'Content-Type': 'application/json' };
+      const res = await fetch('/api/admin/broadcast-message', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(broadcastForm),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal hantar mesej');
+      setBroadcastSuccess(`✅ Mesej berjaya dihantar kepada ${data.sent} pengguna.`);
+      setBroadcastForm({ title: '', message: '', targetRoles: ['penyelaras_bahagian', 'penyelaras_jpn', 'penyelaras_jnn'] });
+      fetchBroadcastHistory();
+    } catch (err: any) {
+      setBroadcastError(err.message || 'Ralat semasa menghantar mesej.');
+    } finally {
+      setBroadcastLoading(false);
+    }
+  }
+
+  async function handleDeleteBroadcast(item: BroadcastHistory) {
+    if (!confirm('Padam mesej ini? Semua notifikasi berkaitan akan dipadamkan.')) return;
+    try {
+      const headers = { ...(await getAuthHeader()), 'Content-Type': 'application/json' };
+      await fetch('/api/admin/broadcast-message', {
+        method: 'DELETE',
+        headers,
+        body: JSON.stringify({ title: item.title, message: item.message, createdAt: item.created_at }),
+      });
+      fetchBroadcastHistory();
+    } catch (e) {
+      console.error('Failed to delete broadcast:', e);
+    }
   }
 
   function startEdit(a: Announcement) {
@@ -122,6 +208,146 @@ export default function AdminAnnouncementsPage() {
     <>
       <div className="max-w-6xl mx-auto py-6 sm:py-8 md:py-10 px-4 sm:px-6">
         <h2 className="text-2xl sm:text-3xl font-bold mb-6 sm:mb-8 text-white">Pengurusan Hebahan / Pengumuman</h2>
+
+        {/* Tab Navigation */}
+        <div className="flex gap-2 mb-8 border-b border-slate-600/50 pb-0">
+          <button
+            onClick={() => setActiveTab('announcements')}
+            className={`px-5 py-2.5 rounded-t-lg font-semibold text-sm transition-all ${
+              activeTab === 'announcements'
+                ? 'bg-blue-600 text-white border-b-2 border-blue-400'
+                : 'text-slate-400 hover:text-white hover:bg-slate-700/50'
+            }`}
+          >
+            📢 Pengumuman Awam
+          </button>
+          <button
+            onClick={() => setActiveTab('broadcast')}
+            className={`px-5 py-2.5 rounded-t-lg font-semibold text-sm transition-all ${
+              activeTab === 'broadcast'
+                ? 'bg-amber-600 text-white border-b-2 border-amber-400'
+                : 'text-slate-400 hover:text-white hover:bg-slate-700/50'
+            }`}
+          >
+            📣 Pesan Penyelaras
+          </button>
+        </div>
+
+        {/* ── BROADCAST TAB ── */}
+        {activeTab === 'broadcast' && (
+          <div className="space-y-8">
+            {/* Compose form */}
+            <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-6 space-y-5">
+              <h3 className="text-lg font-bold text-amber-300 flex items-center gap-2">
+                📣 Hantar Pesan kepada Penyelaras
+              </h3>
+              <p className="text-sm text-amber-200/70">Mesej ini akan dihantar sebagai notifikasi sistem kepada penyelaras yang dipilih dan akan kelihatan dalam dashboard mereka.</p>
+
+              {broadcastError && <div className="p-3 bg-red-500/20 border border-red-500/40 rounded-lg text-red-300 text-sm">{broadcastError}</div>}
+              {broadcastSuccess && <div className="p-3 bg-green-500/20 border border-green-500/40 rounded-lg text-green-300 text-sm">{broadcastSuccess}</div>}
+
+              <form onSubmit={handleBroadcast} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-white mb-1">Tajuk Mesej</label>
+                  <input
+                    type="text"
+                    value={broadcastForm.title}
+                    onChange={e => setBroadcastForm(p => ({ ...p, title: e.target.value }))}
+                    placeholder="cth: Peringatan: Tarikh Akhir Tindakan 30 April 2026"
+                    className="w-full px-4 py-2.5 bg-slate-800 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:ring-2 focus:ring-amber-500 focus:border-transparent text-sm"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-white mb-1">Kandungan Mesej</label>
+                  <textarea
+                    value={broadcastForm.message}
+                    onChange={e => setBroadcastForm(p => ({ ...p, message: e.target.value }))}
+                    placeholder="Tulis arahan atau peringatan di sini..."
+                    rows={4}
+                    className="w-full px-4 py-2.5 bg-slate-800 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:ring-2 focus:ring-amber-500 focus:border-transparent text-sm resize-none"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-white mb-2">Kumpulan Sasaran</label>
+                  <div className="flex flex-wrap gap-3">
+                    {([
+                      { value: 'penyelaras_bahagian', label: 'Penyelaras Bahagian' },
+                      { value: 'penyelaras_jpn', label: 'Penyelaras JPN' },
+                      { value: 'penyelaras_jnn', label: 'Penyelaras JNN' },
+                    ] as const).map(opt => (
+                      <label key={opt.value} className="flex items-center gap-2 cursor-pointer text-sm text-slate-300">
+                        <input
+                          type="checkbox"
+                          checked={broadcastForm.targetRoles.includes(opt.value)}
+                          onChange={e => {
+                            setBroadcastForm(p => ({
+                              ...p,
+                              targetRoles: e.target.checked
+                                ? [...p.targetRoles, opt.value]
+                                : p.targetRoles.filter(r => r !== opt.value),
+                            }));
+                          }}
+                          className="w-4 h-4 rounded border-slate-500 text-amber-500 focus:ring-amber-500"
+                        />
+                        {opt.label}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={broadcastLoading}
+                  className="px-6 py-2.5 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 disabled:opacity-50 text-white rounded-lg font-semibold text-sm transition-all flex items-center gap-2"
+                >
+                  {broadcastLoading ? (
+                    <><span className="animate-spin">⏳</span> Menghantar...</>
+                  ) : (
+                    <><span>📤</span> Hantar Pesan</>
+                  )}
+                </button>
+              </form>
+            </div>
+
+            {/* History */}
+            <div>
+              <h3 className="text-lg font-semibold text-white mb-4">Sejarah Pesan Dihantar</h3>
+              {broadcastHistoryLoading ? (
+                <div className="text-slate-400 text-sm py-4">Memuatkan...</div>
+              ) : broadcastHistory.length === 0 ? (
+                <div className="text-slate-500 text-sm py-4">Tiada pesan dihantar lagi.</div>
+              ) : (
+                <div className="space-y-3">
+                  {broadcastHistory.map(item => (
+                    <div key={item.id} className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4 flex items-start justify-between gap-4">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-white text-sm truncate">{item.title}</p>
+                        <p className="text-slate-400 text-sm mt-1 line-clamp-2">{item.message}</p>
+                        <p className="text-slate-500 text-xs mt-2">
+                          {new Date(item.created_at).toLocaleString('ms-MY', { dateStyle: 'medium', timeStyle: 'short' })}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => handleDeleteBroadcast(item)}
+                        className="flex-shrink-0 text-slate-500 hover:text-red-400 transition-colors p-1"
+                        title="Padam pesan ini"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ── ANNOUNCEMENTS TAB ── */}
+        {activeTab === 'announcements' && (
+          <div>
         {error && <div className="mb-4 p-4 bg-red-100 border border-red-400 text-red-700 rounded-lg">{error}</div>}
         
         {/* Create Button */}
@@ -403,6 +629,8 @@ export default function AdminAnnouncementsPage() {
             </>
           )}
         </div>
+          </div>
+        )}
       </div>
 
       {/* Modal for Full Content */}

@@ -41,6 +41,31 @@ export async function initializeStorage() {
 }
 
 /**
+ * Ensure the storage bucket exists, create it if not
+ */
+async function ensureBucketExists() {
+  const supabase = createServerSupabaseClient(process.env.SUPABASE_SERVICE_ROLE_KEY)
+
+  const { data: buckets } = await supabase.storage.listBuckets()
+  const bucketExists = buckets?.some(b => b.name === BUCKET_NAME)
+
+  if (!bucketExists) {
+    const { error } = await supabase.storage.createBucket(BUCKET_NAME, {
+      public: false,
+      fileSizeLimit: 10485760, // 10MB
+      allowedMimeTypes: ['application/pdf'],
+    })
+
+    if (error) {
+      console.error('Error creating storage bucket:', error)
+      throw new Error(`Gagal mencipta bucket storan: ${error.message}`)
+    }
+
+    console.log(`✅ Created storage bucket: ${BUCKET_NAME}`)
+  }
+}
+
+/**
  * Upload file to Supabase Storage
  */
 export async function uploadFileToStorage(
@@ -49,7 +74,10 @@ export async function uploadFileToStorage(
   uploadedBy: string
 ): Promise<UploadResult> {
   const supabase = createServerSupabaseClient(process.env.SUPABASE_SERVICE_ROLE_KEY)
-  
+
+  // Ensure bucket exists before uploading
+  await ensureBucketExists()
+
   // Validate file
   const validation = validatePDFFile(file)
   if (!validation.isValid) {

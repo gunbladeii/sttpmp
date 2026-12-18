@@ -58,6 +58,26 @@ export async function POST(request: Request) {
       );
     }
 
+    // Sync auth.users.encrypted_password so login continues to work
+    // Try admin API first, fallback to stored procedure
+    try {
+      const { error: authUpdateError } = await supabaseAdmin.auth.admin.updateUserById(
+        user.id,
+        { password }
+      );
+      if (authUpdateError) throw authUpdateError;
+    } catch (authErr) {
+      console.warn('Auth admin API failed, using SQL fallback:', authErr);
+      const { error: rpcError } = await supabaseAdmin.rpc('sync_auth_password_hash', {
+        p_email: user.email,
+        p_hash: hashedPassword
+      });
+      if (rpcError) {
+        console.error('SQL fallback also failed:', rpcError);
+        // Non-fatal: public.users already updated, user stays logged in this session
+      }
+    }
+
     return NextResponse.json({
       success: true,
       message: 'Kata laluan berjaya dikemaskini'

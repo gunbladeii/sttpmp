@@ -9,6 +9,7 @@ export default function ForgotPasswordPage() {
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
+  const [resetUrl, setResetUrl] = useState("")
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -25,7 +26,8 @@ export default function ForgotPasswordPage() {
       })
       const data = await res.json()
       if (data.success) {
-        setMessage("Arahan reset kata laluan telah dihantar ke email anda.")
+        setMessage(data.message || "Arahan reset kata laluan telah dihantar ke email anda.")
+        if (data.resetUrl) setResetUrl(data.resetUrl)
       } else {
         setError(data.message || "Ralat berlaku. Sila cuba lagi.")
       }
@@ -52,7 +54,7 @@ export default function ForgotPasswordPage() {
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 className="w-full px-4 py-3 border border-slate-600 bg-slate-800/50 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                placeholder="nama@moe.gov.my atau nama@ipgm.edu.my"
+                placeholder="nama@moe.gov.my atau nama@ipgm.edu.my atau nama@iab.moe.gov.my"
               />
             </div>
             <button
@@ -63,6 +65,12 @@ export default function ForgotPasswordPage() {
               {loading ? "Memproses..." : "Hantar Reset Kata Laluan"}
             </button>
             {message && <div className="bg-green-500/20 border border-green-500/30 text-green-300 px-4 py-3 rounded-lg text-sm">{message}</div>}
+            {resetUrl && (
+              <div className="bg-blue-500/20 border border-blue-500/30 text-blue-300 px-4 py-3 rounded-lg text-sm break-all">
+                <p className="font-semibold mb-1">Link Reset Kata Laluan:</p>
+                <a href={resetUrl} className="underline hover:text-blue-200">{resetUrl}</a>
+              </div>
+            )}
             {error && <div className="bg-red-500/20 border border-red-500/30 text-red-300 px-4 py-3 rounded-lg text-sm">{error}</div>}
           </form>
           <div className="mt-6 text-center">

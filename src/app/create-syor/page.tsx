@@ -93,12 +93,12 @@ export default function CreateSyorPage() {
         setJpns(jpnData || [])
         setFilteredJpns(jpnData || [])
 
-        // Fetch pemeriksaan data from MOE API
+        // Fetch pemeriksaan data from MOE API (via server-side proxy to avoid CORS)
         try {
-          // Fetch both APIs in parallel
+          // Fetch both APIs in parallel via proxy
           const [pemeriksaanResponse, jenisPemeriksaanResponse] = await Promise.all([
-            fetch('https://enazir.moe.gov.my/APIcall.php/tknamapemeriksaan'),
-            fetch('https://enazir.moe.gov.my/APIcall.php/tkjenispemeriksaan')
+            fetch('/api/moe-pemeriksaan?endpoint=tknamapemeriksaan'),
+            fetch('/api/moe-pemeriksaan?endpoint=tkjenispemeriksaan')
           ])
           
           if (!pemeriksaanResponse.ok || !jenisPemeriksaanResponse.ok) {
@@ -112,12 +112,11 @@ export default function CreateSyorPage() {
           console.log('Pemeriksaan Data Sample:', pemeriksaanData[0])
           console.log('Jenis Pemeriksaan Data Sample:', jenisPemeriksaanData[0])
           
-          // Filter by current year + 1 year back (e.g., 2026 + 2025)
+          // Filter by current year + 2 years back (e.g., 2026 + 2025 + 2024)
           const currentYear = new Date().getFullYear()
-          const previousYear = currentYear - 1
           const filteredData = pemeriksaanData.filter((item: Pemeriksaan) => {
             const tahun = parseInt(item.Tahun)
-            return tahun === currentYear || tahun === previousYear
+            return tahun >= currentYear - 2 && tahun <= currentYear
           })
           
           setPemeriksaanList(filteredData)
@@ -291,17 +290,21 @@ export default function CreateSyorPage() {
       }
 
       console.log('Inserting syor data:', syorData)
-      
-      const { data: newSyor, error: syorError } = await supabase
-        .from('syor')
-        .insert([syorData])
-        .select()
-        .single()
 
-      if (syorError) {
-        console.error('Syor insert error:', syorError)
-        throw new Error(`Gagal cipta syor: ${syorError.message}`)
+      // Use API route with service role to bypass potential RLS on syor table
+      const syorResponse = await fetch('/api/syor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ syor: syorData }),
+      })
+      const syorResult = await syorResponse.json()
+
+      if (!syorResponse.ok) {
+        console.error('Syor insert error:', syorResult)
+        throw new Error(`Gagal cipta syor: ${syorResult.error || syorResponse.statusText}`)
       }
+
+      const newSyor = syorResult.data
 
       // Create multiple status_tracking records for each assignment
       const statusRecords = []
@@ -338,13 +341,17 @@ export default function CreateSyorPage() {
 
       console.log('Inserting status records:', statusRecords)
 
-      const { error: statusError } = await supabase
-        .from('status_tracking')
-        .insert(statusRecords)
+      // Use API route with service role to bypass RLS (custom auth ≠ Supabase Auth → auth.uid() is null)
+      const statusResponse = await fetch('/api/status-tracking', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ records: statusRecords }),
+      })
+      const statusResult = await statusResponse.json()
 
-      if (statusError) {
-        console.error('Status insert error:', statusError)
-        throw new Error(`Gagal cipta status: ${statusError.message}`)
+      if (!statusResponse.ok) {
+        console.error('Status insert error:', statusResult)
+        throw new Error(`Gagal cipta status: ${statusResult.error || statusResponse.statusText}`)
       }
 
       setSuccess(`Syor berjaya dicipta dan dihantar kepada ${statusRecords.length} pihak!`)

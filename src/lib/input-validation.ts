@@ -7,14 +7,14 @@
 import { z } from 'zod';
 
 // Allowed email domains
-const ALLOWED_DOMAINS = ['@moe.gov.my', '@ipgm.edu.my']
+const ALLOWED_DOMAINS = ['@moe.gov.my', '@ipgm.edu.my', '@iab.moe.gov.my']
 
 // Email validation schema
 export const emailSchema = z
   .string()
   .email('Format email tidak sah')
   .refine((email) => ALLOWED_DOMAINS.some((domain) => email.toLowerCase().endsWith(domain)), {
-    message: 'Hanya email dengan domain @moe.gov.my atau @ipgm.edu.my yang dibenarkan',
+    message: 'Hanya email dengan domain @moe.gov.my, @ipgm.edu.my atau @iab.moe.gov.my yang dibenarkan',
   });
 
 // Password validation schema

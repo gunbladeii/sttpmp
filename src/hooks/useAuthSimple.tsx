@@ -34,6 +34,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       console.log('Auth state change:', event)
+
+      // Handle token refresh failure - clear stale session and redirect to login
+      if (event === 'TOKEN_REFRESHED' && !session) {
+        console.warn('⚠️ Token refresh failed - clearing stale session')
+        await supabase.auth.signOut()
+        setUser(null)
+        setSupabaseUser(null)
+        setLoading(false)
+        return
+      }
+
+      // Handle signed-out event (includes auth server restart / token revocation)
+      if (event === 'SIGNED_OUT') {
+        setUser(null)
+        setSupabaseUser(null)
+        setLoading(false)
+        return
+      }
       
       if (session?.user) {
         setSupabaseUser(session.user)
@@ -61,7 +79,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       
       if (error) {
         console.error('Auth session error:', error)
-        setError('Session authentication error')
+        // Clear any stale session data on error
+        if (error.message?.includes('Refresh Token') || error.message?.includes('refresh_token')) {
+          await supabase.auth.signOut()
+        }
+        setUser(null)
         return
       }
 
@@ -119,9 +141,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(true)
       setError('')
 
-      const allowedDomains = ['@moe.gov.my', '@ipgm.edu.my']
+      const allowedDomains = ['@moe.gov.my', '@ipgm.edu.my', '@iab.moe.gov.my']
       if (!allowedDomains.some((d) => credentials.email.toLowerCase().includes(d))) {
-        throw new Error('Hanya email dengan domain @moe.gov.my atau @ipgm.edu.my yang dibenarkan')
+        throw new Error('Hanya email dengan domain @moe.gov.my, @ipgm.edu.my atau @iab.moe.gov.my yang dibenarkan')
       }
 
       console.log('🔐 Attempting login for:', credentials.email)
@@ -137,11 +159,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         
         // Provide more specific error messages
         if (authError.message.includes('Invalid login credentials')) {
-          throw new Error('Email atau password tidak betul. Pastikan anda menggunakan password yang betul.')
+          throw new Error('Email atau password tidak betul. Pastikan anda menggunakan password yang betul. Jika anda lupa password, gunakan pautan "Lupa Kata Laluan?".')
         } else if (authError.message.includes('Email not confirmed')) {
           throw new Error('Email belum disahkan. Sila hubungi admin untuk reset password.')
         } else if (authError.message.includes('User not found')) {
           throw new Error('Akaun tidak wujud. Sila daftar terlebih dahulu.')
+        } else if (authError.message.includes('Too many requests') || authError.message.includes('rate limit')) {
+          throw new Error('Terlalu banyak cubaan log masuk. Sila tunggu beberapa minit dan cuba lagi.')
         } else {
           throw new Error(`Login gagal: ${authError.message}`)
         }

@@ -1,13 +1,10 @@
 import * as brevo from '@getbrevo/brevo'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 
-// Handle SSL certificate issues in development/corporate networks
-if (process.env.NODE_ENV === 'development') {
-  process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
-}
-
 const apiInstance = new brevo.TransactionalEmailsApi()
 apiInstance.setApiKey(brevo.TransactionalEmailsApiApiKeys.apiKey, process.env.BREVO_API_KEY || '')
+
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://strike.myspad-jn.com'
 
 function getConfiguredSender() {
   const senderEmail = process.env.BREVO_SENDER_EMAIL || process.env.BREVO_FROM_EMAIL
@@ -114,7 +111,7 @@ export async function sendApprovalEmail({
             <div style="margin-bottom: 20px;">
               <img src="https://raw.githubusercontent.com/gunbladeii/sttpmp/main/public/logoJN.png" alt="Logo Jemaah Nazir" style="width: 80px; height: auto; display: inline-block;" />
             </div>
-            <img src="https://sttpmp.vercel.app/LogoStrike.png" alt="STRiKe" style="height: 42px; width: auto; display: inline-block;" />
+            <img src="${APP_URL}/LogoStrike.png" alt="STRiKe" style="height: 42px; width: auto; display: inline-block;" />
             <p style="color: #cbd5e1; margin: 10px 0 0 0; font-size: 13px;">Jemaah Nazir | Kementerian Pendidikan Malaysia</p>
           </div>
 
@@ -242,7 +239,7 @@ export async function sendRejectionEmail({
             <div style="margin-bottom: 16px;">
               <img src="https://raw.githubusercontent.com/gunbladeii/sttpmp/main/public/logoJN.png" alt="Logo Jemaah Nazir" style="width: 70px; height: auto; display: inline-block;" />
             </div>
-            <img src="https://sttpmp.vercel.app/LogoStrike.png" alt="STRiKe" style="height: 42px; width: auto; display: inline-block;" />
+            <img src="${APP_URL}/LogoStrike.png" alt="STRiKe" style="height: 42px; width: auto; display: inline-block;" />
             <p style="color: #cbd5e1; margin: 10px 0 0 0; font-size: 13px;">Jemaah Nazir | Kementerian Pendidikan Malaysia</p>
           </div>
 
@@ -323,7 +320,7 @@ export async function sendRegistrationPendingEmail({
             <div style="margin-bottom: 16px;">
               <img src="https://raw.githubusercontent.com/gunbladeii/sttpmp/main/public/logoJN.png" alt="Logo Jemaah Nazir" style="width: 70px; height: auto; display: inline-block;" />
             </div>
-            <img src="https://sttpmp.vercel.app/LogoStrike.png" alt="STRiKe" style="height: 42px; width: auto; display: inline-block;" />
+            <img src="${APP_URL}/LogoStrike.png" alt="STRiKe" style="height: 42px; width: auto; display: inline-block;" />
             <p style="color: #cbd5e1; margin: 10px 0 0 0; font-size: 13px;">Jemaah Nazir | Kementerian Pendidikan Malaysia</p>
           </div>
 
@@ -426,7 +423,7 @@ export async function sendAdminNewRegistrationEmail({
             <div style="margin-bottom: 16px;">
               <img src="https://raw.githubusercontent.com/gunbladeii/sttpmp/main/public/logoJN.png" alt="Logo Jemaah Nazir" style="width: 70px; height: auto; display: inline-block;" />
             </div>
-            <img src="https://sttpmp.vercel.app/LogoStrike.png" alt="STRiKe" style="height: 42px; width: auto; display: inline-block;" />
+            <img src="${APP_URL}/LogoStrike.png" alt="STRiKe" style="height: 42px; width: auto; display: inline-block;" />
             <p style="color: #cbd5e1; margin: 10px 0 0 0; font-size: 13px;">Admin Notification | Jemaah Nazir KPM</p>
           </div>
 
@@ -551,7 +548,7 @@ export async function sendDeadlineReminder({
             <div style="margin-bottom: 20px;">
               <img src="https://raw.githubusercontent.com/gunbladeii/sttpmp/main/public/logoJN.png" alt="Logo Jemaah Nazir" style="width: 80px; height: auto; display: inline-block;" />
             </div>
-            <img src="https://sttpmp.vercel.app/LogoStrike.png" alt="STRiKe" style="height: 42px; width: auto; display: inline-block;" />
+            <img src="${APP_URL}/LogoStrike.png" alt="STRiKe" style="height: 42px; width: auto; display: inline-block;" />
             <p style="color: #cbd5e1; margin: 10px 0 0 0; font-size: 13px;">Jemaah Nazir | Kementerian Pendidikan Malaysia</p>
           </div>
 
@@ -715,7 +712,7 @@ export async function sendSyorCreatedEmail({
         <div style="margin-bottom: 14px;">
           <img src="https://raw.githubusercontent.com/gunbladeii/sttpmp/main/public/logoJN.png" alt="Logo Jemaah Nazir" style="width: 64px; height: auto; display: inline-block;" />
         </div>
-        <img src="https://sttpmp.vercel.app/LogoStrike.png" alt="STRiKe" style="height: 40px; width: auto; display: inline-block;" />
+        <img src="${APP_URL}/LogoStrike.png" alt="STRiKe" style="height: 40px; width: auto; display: inline-block;" />
         <p style="color: #94a3b8; margin: 8px 0 0 0; font-size: 12px; letter-spacing: 0.5px;">Jemaah Nazir | Kementerian Pendidikan Malaysia</p>
       </div>
 
@@ -852,7 +849,7 @@ export async function sendTindakanEmail({
         <div style="margin-bottom: 14px;">
           <img src="https://raw.githubusercontent.com/gunbladeii/sttpmp/main/public/logoJN.png" alt="Logo Jemaah Nazir" style="width: 64px; height: auto; display: inline-block;" />
         </div>
-        <img src="https://sttpmp.vercel.app/LogoStrike.png" alt="STRiKe" style="height: 40px; width: auto; display: inline-block;" />
+        <img src="${APP_URL}/LogoStrike.png" alt="STRiKe" style="height: 40px; width: auto; display: inline-block;" />
         <p style="color: #94a3b8; margin: 8px 0 0 0; font-size: 12px; letter-spacing: 0.5px;">Jemaah Nazir | Kementerian Pendidikan Malaysia</p>
       </div>
 

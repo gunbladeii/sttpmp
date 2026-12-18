@@ -33,7 +33,7 @@ SELECT name, code, contact_person, email, phone, sector::sector_type FROM (VALUE
 ('Bahagian Pendidikan dan Latihan Teknikal Vokasional', 'BPLTV', 'Ketua Bahagian BPLTV', 'bpltv@moe.gov.my', '03-88841012', 'SPK'),
 ('Institut Aminuddin Baki', 'IAB', 'Ketua Institut IAB', 'iab@moe.gov.my', '03-88841013', 'SPK'),
 ('Institut Pendidikan Guru Malaysia', 'IPGM', 'Ketua Institut IPGM', 'ipgm@moe.gov.my', '03-88841014', 'SPK'),
-('English Language Training Centre', 'ELTC', 'Ketua Pusat ELTC', 'eltc@moe.gov.my', '03-88841015', 'SPK'),
+('English Language Teaching Centre', 'ELTC', 'Ketua Pusat ELTC', 'eltc@moe.gov.my', '03-88841015', 'SPK'),
 
 -- Sektor Penaziran Hal Ehwal Murid dan Kokurikulum (SPHEMK)
 ('Bahagian Sukan, Kokurikulum dan Kesenian', 'BSKK', 'Ketua Bahagian BSKK', 'bskk@moe.gov.my', '03-88841016', 'SPHEMK'),

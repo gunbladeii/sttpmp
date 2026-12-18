@@ -70,11 +70,28 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if email already exists in Supabase Auth
-    const { data: listUsersResult } = await supabaseAdmin.auth.admin.listUsers()
-    const authUserExists = (listUsersResult?.users as any[]).some((u: any) => u.email === email)
-    
-    if (authUserExists) {
-      return NextResponse.json({ error: 'Email ini telah berdaftar dalam sistem auth.' }, { status: 400 })
+    // Use pagination to find user reliably regardless of total user count
+    let authUserId: string | null = null
+    let page = 1
+    while (true) {
+      const { data: pageResult } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 })
+      if (!pageResult?.users?.length) break
+      const found = (pageResult.users as any[]).find((u: any) => u.email === email)
+      if (found) { authUserId = found.id; break }
+      if (pageResult.users.length < 1000) break
+      page++
+    }
+
+    if (authUserId) {
+      // Orphaned auth user — auth exists but public.users doesn't (already checked above).
+      // Clean up the stale auth record so the user can re-register fresh.
+      const { error: deleteOrphanError } = await supabaseAdmin.auth.admin.deleteUser(authUserId)
+      if (deleteOrphanError) {
+        console.error('Failed to clean up orphaned auth user:', deleteOrphanError)
+        return NextResponse.json({ error: 'Terdapat masalah teknikal dengan akaun ini. Sila hubungi admin.' }, { status: 500 })
+      }
+      console.log(`Cleaned up orphaned auth user for ${email}`)
+      // Continue — re-create auth user fresh below
     }
 
     // Hash password with bcrypt
@@ -118,7 +135,10 @@ export async function POST(request: NextRequest) {
     if (insertError) {
       console.error('Registration error:', insertError)
       // Rollback auth user creation
-      await supabaseAdmin.auth.admin.deleteUser(authUser.user.id)
+      const { error: rollbackError } = await supabaseAdmin.auth.admin.deleteUser(authUser.user.id)
+      if (rollbackError) {
+        console.error('CRITICAL: Failed to rollback orphaned auth user', authUser.user.id, rollbackError)
+      }
       return NextResponse.json({ 
         error: `Gagal menyimpan permohonan pendaftaran: ${insertError.message}` 
       }, { status: 500 })
