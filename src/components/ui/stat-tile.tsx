@@ -21,10 +21,12 @@ interface StatTileProps {
   percent?: number
   footnote?: React.ReactNode
   onClick?: () => void
+  /** Longer explanation shown as a native tooltip. */
+  hint?: string
   className?: string
 }
 
-export function StatTile({ label, value, tone = 'neutral', aside, percent, footnote, onClick, className }: StatTileProps) {
+export function StatTile({ label, value, tone = 'neutral', aside, percent, footnote, onClick, hint, className }: StatTileProps) {
   const body = (
     <>
       <div className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-ink-muted">
@@ -47,10 +49,10 @@ export function StatTile({ label, value, tone = 'neutral', aside, percent, footn
   const base = 'block w-full rounded-xl border border-line bg-panel p-4 text-left'
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} className={cn(base, 'transition-colors hover:border-line-strong hover:bg-sunken', className)}>
+      <button type="button" onClick={onClick} title={hint} className={cn(base, 'transition-colors hover:border-line-strong hover:bg-sunken', className)}>
         {body}
       </button>
     )
   }
-  return <div className={cn(base, className)}>{body}</div>
+  return <div title={hint} className={cn(base, className)}>{body}</div>
 }
