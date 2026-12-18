@@ -8,7 +8,13 @@ import { useAuth } from '@/hooks/useAuthSimple'
 import { useSyorRealtime } from '@/hooks/useSyorRealtime'
 import DashboardHeader from '@/components/DashboardHeader'
 import RichTextRenderer from '@/components/RichTextRenderer'
-import type { Syor } from '@/types'
+import type { Syor, StatusType } from '@/types'
+import { ArrowRight, Building2, Download, FileText, Plus, Search, Users } from 'lucide-react'
+import { Badge, StatusBadge } from '@/components/ui/badge'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Alert, Input, Spinner } from '@/components/ui/field'
+import { EmptyState, PageContainer, PageHeader, Skeleton } from '@/components/ui/page'
+import { EntityChip, Pager, RoleScope, UrgencyBadge, urgencyEdge } from '@/components/syor/syor-ui'
 import { getStatusColor, formatDate, getStatusText, capitalizeWords } from '@/lib/utils'
 
 // Compute overall status requiring ALL entities to be selesai (admin/peneraju view)
@@ -432,544 +438,318 @@ export default function SyorList() {
   // Show loading if either auth is loading or data is loading
   if (authLoading || loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-6"></div>
-          <p className="text-slate-300 text-lg">
-            {authLoading ? 'Mengesahkan pengguna...' : 'Memuat data syor...'}
+      <div className="min-h-screen overflow-x-clip">
+        <DashboardHeader />
+        <PageContainer>
+          <Skeleton className="h-7 w-72" />
+          <Skeleton className="mt-2 h-4 w-96" />
+          <div className="mt-6 grid gap-2 md:grid-cols-3">
+            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-10 rounded-lg" />)}
+          </div>
+          <div className="mt-5 space-y-3">
+            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-xl" />)}
+          </div>
+          <p className="mt-4 flex items-center gap-2 text-[0.8125rem] text-ink-muted">
+            <Spinner /> {authLoading ? 'Mengesahkan pengguna…' : 'Memuat data syor…'}
           </p>
-        </div>
+        </PageContainer>
       </div>
     )
   }
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="max-w-md mx-auto cloudpeak-card p-6 sm:p-8">
-          <div className="text-center">
-            <div className="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center mx-auto mb-6">
-              <svg className="w-8 h-8 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </div>
-            <h3 className="text-xl font-bold text-white mb-3">Ralat Memuat Syor</h3>
-            <p className="text-slate-300 mb-6">Ralat: {error}</p>
-            <Link 
-              href="/" 
-              className="cloudpeak-button px-6 py-3 rounded-lg transition-all"
-            >
-              Kembali ke Halaman Utama
-            </Link>
-          </div>
+      <div className="flex min-h-screen items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl border border-line bg-panel p-6">
+          <Alert tone="bad" title="Ralat memuat syor">{error}</Alert>
+          <Link href="/" className={`${buttonVariants({ variant: 'secondary' })} mt-4 w-full`}>
+            Kembali ke laman utama
+          </Link>
         </div>
       </div>
     )
   }
 
-  return (
-    <div className="min-h-screen">
-      <DashboardHeader />
-      <div className="container mx-auto px-4 py-6 sm:py-8">
-        {/* Header */}
-        <div className="mb-8">
-          <div className="flex justify-between items-center">
-            <div>
-              <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold cloudpeak-title mb-3">Pengurusan Perakuan Menteri</h1>
-              <div className="mt-2 space-y-2">
-                <p className="text-slate-300 text-sm sm:text-base md:text-lg">Urus saranan dan maklum balas</p>
-                {user?.role === 'penyelaras_bahagian' && userDetails?.department && (
-                  <p className="text-sm text-blue-400 font-medium bg-blue-500/10 px-3 py-1 rounded-full inline-block">
-                    📋 Melihat Perakuan Menteri untuk Bahagian: <span className="font-bold">{userDetails.department.name}</span>
-                  </p>
-                )}
-                {user?.role === 'penyelaras_jpn' && userDetails?.jpn && (
-                  <p className="text-sm text-green-400 font-medium bg-green-500/10 px-3 py-1 rounded-full inline-block">
-                    🏢 Melihat Perakuan Menteri untuk JPN: <span className="font-bold">{userDetails.jpn.name}, {userDetails.jpn.state}</span>
-                  </p>
-                )}
-                {user?.role === 'penyelaras_jnn' && userDetails?.jpn && (
-                  <p className="text-sm text-teal-400 font-medium bg-teal-500/10 px-3 py-1 rounded-full inline-block">
-                    🏢 Melihat Perakuan Menteri untuk JPN: <span className="font-bold">{userDetails.jpn.name}, {userDetails.jpn.state}</span>
-                    <span className="ml-2 text-xs">(VIEW ONLY)</span>
-                  </p>
-                )}
-                {user?.role === 'peneraju_pemeriksaan' && userDetails?.sector && (
-                  <p className="text-sm text-purple-400 font-medium bg-purple-500/10 px-3 py-1 rounded-full inline-block">
-                    🎯 Melihat Perakuan Menteri untuk Sektor: <span className="font-bold">{userDetails.sector}</span>
-                  </p>
-                )}
-                {user?.role === 'admin' && (
-                  <p className="text-sm text-red-400 font-medium bg-red-500/10 px-3 py-1 rounded-full inline-block">
-                    👑 Akses Admin - Melihat semua Perakuan Menteri
-                  </p>
-                )}
-                {user?.role === 'pemantau' && (
-                  <p className="text-sm text-slate-400 font-medium bg-slate-500/10 px-3 py-1 rounded-full inline-block">
-                    👁️ Akses Pemantau - Melihat semua syor
-                  </p>
-                )}
-                {user?.role === 'peneraju_pemeriksaan' && (!userDetails?.sector) && (
-                  <p className="text-sm text-orange-400 font-medium bg-orange-500/10 px-3 py-1 rounded-full inline-block">
-                    ⚠️ Sektor belum ditetapkan - Hubungi admin
-                  </p>
-                )}
-              </div>
-            </div>
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-            {user?.role === 'peneraju_pemeriksaan' && (
-              <Link
-                href="/create-syor"
-                className="cloudpeak-button px-6 py-3 rounded-lg font-medium bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 transition-all transform hover:scale-105"
-              >
-                + Syor Baharu
-              </Link>
-            )}
-            {filteredSyor.length > 0 && (
-              <button
-                onClick={downloadExcel}
-                className="flex items-center gap-2 px-5 py-3 rounded-lg font-medium text-sm bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white transition-all transform hover:scale-105 shadow-lg shadow-emerald-900/30"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3M3 17V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-                </svg>
-                Muat Turun Excel
-              </button>
-            )}
-          </div>
-          </div>
-        </div>
+  const FILTERS: { key: string; label: string; dot?: string }[] = [
+    { key: 'all', label: `Semua (${syor.length})` },
+    { key: 'belum_selesai', label: 'Belum selesai', dot: 'bg-bad' },
+    { key: 'dalam_tindakan', label: 'Dalam tindakan', dot: 'bg-warn' },
+    { key: 'selesai', label: 'Selesai', dot: 'bg-ok' },
+    { key: 'hampir_tamat', label: 'Hampir tamat tempoh', dot: 'bg-accent' },
+  ]
+  const isSearching = Boolean(searchTitle || searchSektor || searchTugasan)
 
-        {/* Search Bar */}
-        <div className="mb-6 grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="relative">
-            <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input
-              type="text"
-              placeholder="Cari nama syor..."
+  return (
+    <div className="min-h-screen overflow-x-clip">
+      <DashboardHeader />
+      <PageContainer>
+        <PageHeader
+          title="Perakuan Menteri"
+          meta={<RoleScope role={user?.role} details={userDetails} />}
+          description="Senarai syor dan maklum balas Bahagian / JPN, dikumpulkan mengikut pemeriksaan."
+          actions={
+            <>
+              {filteredSyor.length > 0 && (
+                <Button variant="secondary" onClick={downloadExcel}>
+                  <Download aria-hidden="true" /> Eksport Excel
+                </Button>
+              )}
+              {user?.role === 'peneraju_pemeriksaan' && (
+                <Link href="/create-syor" className={buttonVariants()}>
+                  <Plus aria-hidden="true" /> Syor baharu
+                </Link>
+              )}
+            </>
+          }
+        />
+
+        {/* Toolbar: search + status filter */}
+        <div className="mb-4 rounded-xl border border-line bg-panel p-3">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+            <Input
+              aria-label="Cari nama syor"
+              icon={<Search />}
+              placeholder="Cari nama syor…"
               value={searchTitle}
               onChange={e => { setSearchTitle(e.target.value); setCurrentPage(1) }}
-              className="w-full pl-9 pr-4 py-2.5 bg-slate-800 border border-slate-600 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+              className="h-10"
             />
-          </div>
-          <div className="relative">
-            <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-2m-12 0H3m2 0h2" />
-            </svg>
-            <input
-              type="text"
-              placeholder="Cari sektor peneraju..."
+            <Input
+              aria-label="Cari sektor peneraju"
+              icon={<Building2 />}
+              placeholder="Cari sektor peneraju…"
               value={searchSektor}
               onChange={e => { setSearchSektor(e.target.value); setCurrentPage(1) }}
-              className="w-full pl-9 pr-4 py-2.5 bg-slate-800 border border-slate-600 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+              className="h-10"
             />
-          </div>
-          <div className="relative">
-            <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0" />
-            </svg>
-            <input
-              type="text"
-              placeholder="Cari penerima tugasan (JPN/Bahagian)..."
+            <Input
+              aria-label="Cari penerima tugasan"
+              icon={<Users />}
+              placeholder="Cari penerima tugasan (JPN/Bahagian)…"
               value={searchTugasan}
               onChange={e => { setSearchTugasan(e.target.value); setCurrentPage(1) }}
-              className="w-full pl-9 pr-4 py-2.5 bg-slate-800 border border-slate-600 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+              className="h-10"
             />
           </div>
-        </div>
-
-        {/* Filters */}
-        <div className="mb-6">
-          <div className="flex flex-wrap gap-3">
-            <button
-              onClick={() => { setFilter('all'); setCurrentPage(1) }}
-              className={`px-6 py-3 rounded-xl text-sm font-medium transition-all transform hover:scale-105 ${
-                filter === 'all' 
-                  ? 'cloudpeak-button bg-gradient-to-r from-blue-500 to-blue-600' 
-                  : 'cloudpeak-card text-slate-300 hover:text-white border border-slate-600 hover:border-blue-500/50'
-              }`}
-            >
-              All ({syor.length})
-            </button>
-            <button
-              onClick={() => { setFilter('belum_selesai'); setCurrentPage(1) }}
-              className={`px-6 py-3 rounded-xl text-sm font-medium transition-all transform hover:scale-105 ${
-                filter === 'belum_selesai' 
-                  ? 'bg-gradient-to-r from-red-500 to-red-600 text-white border border-red-500/30' 
-                  : 'cloudpeak-card text-slate-300 hover:text-white border border-slate-600 hover:border-red-500/50'
-              }`}
-            >
-              Belum Selesai
-            </button>
-            <button
-              onClick={() => { setFilter('dalam_tindakan'); setCurrentPage(1) }}
-              className={`px-6 py-3 rounded-xl text-sm font-medium transition-all transform hover:scale-105 ${
-                filter === 'dalam_tindakan' 
-                  ? 'bg-gradient-to-r from-yellow-500 to-yellow-600 text-white border border-yellow-500/30' 
-                  : 'cloudpeak-card text-slate-300 hover:text-white border border-slate-600 hover:border-yellow-500/50'
-              }`}
-            >
-              Dalam Tindakan
-            </button>
-            <button
-              onClick={() => { setFilter('selesai'); setCurrentPage(1) }}
-              className={`px-6 py-3 rounded-xl text-sm font-medium transition-all transform hover:scale-105 ${
-                filter === 'selesai' 
-                  ? 'bg-gradient-to-r from-green-500 to-green-600 text-white border border-green-500/30' 
-                  : 'cloudpeak-card text-slate-300 hover:text-white border border-slate-600 hover:border-green-500/50'
-              }`}
-            >
-              Selesai
-            </button>
-            <button
-              onClick={() => { setFilter('hampir_tamat'); setCurrentPage(1) }}
-              className={`px-6 py-3 rounded-xl text-sm font-medium transition-all transform hover:scale-105 ${
-                filter === 'hampir_tamat' 
-                  ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white border border-orange-500/30 animate-pulse' 
-                  : 'cloudpeak-card text-slate-300 hover:text-white border border-slate-600 hover:border-orange-500/50'
-              }`}
-            >
-              ⏰ Hampir Tamat Tempoh
-            </button>
+          <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Tapis mengikut status">
+            {FILTERS.map(f => {
+              const active = filter === f.key
+              return (
+                <button
+                  key={f.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => { setFilter(f.key as typeof filter); setCurrentPage(1) }}
+                  className={`inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-[0.8125rem] font-medium transition-colors ${
+                    active
+                      ? 'bg-brand text-white shadow-[0_4px_16px_-4px_rgba(107,91,240,0.6)]'
+                      : 'border border-line text-ink-muted hover:border-line-strong hover:text-ink'
+                  }`}
+                >
+                  {f.dot && <span className={`size-2 rounded-full ${f.dot}`} aria-hidden="true" />}
+                  {f.label}
+                </button>
+              )
+            })}
           </div>
         </div>
 
         {/* Result count */}
-        <div className="mb-3 flex items-center justify-between">
-          <p className="text-sm text-slate-400">
-            Menunjukkan <span className="text-white font-medium">{groupedSyor.length}</span> pemeriksaan
-            {' '}(<span className="text-white font-medium">{filteredSyor.length}</span> syor)
-            {(searchTitle || searchSektor || searchTugasan) && ' · ditapis'}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[0.8125rem] text-ink-muted tabular">
+            <span className="font-medium text-ink">{groupedSyor.length}</span> pemeriksaan ·{' '}
+            <span className="font-medium text-ink">{filteredSyor.length}</span> syor ·{' '}
+            <span className="font-medium text-ink">{totalTugasan}</span> tugasan
+            {isSearching && ' · ditapis'}
           </p>
-          {filteredSyor.length > 0 && (
-            <button
-              onClick={downloadExcel}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 transition-colors"
-            >
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3M3 17V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-              </svg>
-              Eksport XLSX ({totalTugasan} tugasan)
-            </button>
+          {totalPages > 1 && (
+            <p className="text-xs text-ink-muted tabular">Halaman {safePage} daripada {totalPages}</p>
           )}
         </div>
 
         {/* Syor List */}
-        <div className="cloudpeak-card rounded-xl overflow-hidden">
-          {groupedSyor.length > 0 ? (
-            <div className="divide-y divide-slate-600">
-              {paginatedGroups.map((group, groupIdx) => {
-                const globalGroupIdx = (safePage - 1) * PAGE_SIZE + groupIdx + 1
-                return (
-                  <div key={`group-${groupIdx}`} className="p-4 sm:p-6 md:p-8">
-                    {/* Group Header — Nama Pemeriksaan */}
-                    <div className="flex items-start gap-4 mb-5">
-                      <div className="flex-shrink-0 w-8 h-8 bg-slate-700 rounded-full flex items-center justify-center mt-0.5">
-                        <span className="text-xs font-bold text-slate-300">{globalGroupIdx}</span>
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-3 flex-wrap">
-                          <h3 className="text-lg sm:text-xl font-bold text-white leading-snug">{group.title}</h3>
-                          {group.syors.length > 1 && (
-                            <span className="text-xs px-2.5 py-1 bg-blue-500/20 text-blue-300 border border-blue-500/30 rounded-full font-medium">
-                              {group.syors.length} Syor
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Sub-items: satu kad per syor */}
-                    <div className="ml-12 space-y-3">
-                      {group.syors.map((item: any, syorIdx: number) => {
-                        const isRestrictedRole = user?.role === 'penyelaras_bahagian' || user?.role === 'penyelaras_jpn' || user?.role === 'penyelaras_jnn'
-                        // Use state (jnnZoneJpnIds) for rendering — state triggers re-renders, ref is fallback
-                        const zoneIds = jnnZoneJpnIds.length > 0
-                          ? jnnZoneJpnIds
-                          : jnnZoneJpnIdsRef.current.length > 0
-                          ? jnnZoneJpnIdsRef.current
-                          : [user.jpn_id]
-                        const visibleStatusTracking: any[] = (item.status_tracking || []).filter((st: any) => {
-                          if (!isRestrictedRole) return true
-                          if (user?.role === 'penyelaras_bahagian') return st.assigned_department?.id === user.department_id
-                          if (user?.role === 'penyelaras_jpn' || user?.role === 'penyelaras_jnn') {
-                            return zoneIds.includes(st.assigned_jpn?.id)
-                          }
-                          return true
-                        })
-
-                        const sortedST = [...visibleStatusTracking].sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
-                        const latestStatus = sortedST[0]
-                        const statusType = getSyorStatusForUser(
-                          item.status_tracking, user?.role || '',
-                          user?.department_id, user?.jpn_id,
-                          user?.role === 'penyelaras_jnn' ? zoneIds : null
-                        )
-
-                        const assignedDepartments = visibleStatusTracking
-                          .filter((st: any) => st.assigned_department)
-                          .map((st: any) => st.assigned_department)
-                          .filter((dept: any, i: number, self: any[]) => i === self.findIndex((d: any) => d?.id === dept?.id))
-
-                        const assignedJPNs = visibleStatusTracking
-                          .filter((st: any) => st.assigned_jpn)
-                          .map((st: any) => st.assigned_jpn)
-                          .filter((jpn: any, i: number, self: any[]) => i === self.findIndex((j: any) => j?.id === jpn?.id))
-
-                        const today = new Date()
-                        const responseDeadline = item.response_deadline ? new Date(item.response_deadline) : null
-                        const dueDate = new Date(item.due_date)
-                        const daysUntilDeadline = Math.ceil(((responseDeadline || dueDate).getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
-
-                        const isOverdue = daysUntilDeadline < 0 && statusType === 'belum_selesai'
-                        const isOverdueInAction = daysUntilDeadline < 0 && statusType === 'dalam_tindakan'
-                        const isUrgent = daysUntilDeadline <= 3 && daysUntilDeadline >= 0 && statusType !== 'selesai'
-                        const isApproaching = daysUntilDeadline <= 7 && daysUntilDeadline > 3 && statusType !== 'selesai'
-
-                        return (
-                          <div
-                            key={item.id}
-                            className={`rounded-xl border p-4 ${
-                              isOverdue
-                                ? 'bg-red-500/10 border-red-500/40 border-l-4 border-l-red-500'
-                                : isOverdueInAction
-                                ? 'bg-yellow-500/10 border-yellow-500/40 border-l-4 border-l-yellow-500'
-                                : isUrgent
-                                ? 'bg-orange-500/10 border-orange-500/40 border-l-4 border-l-orange-500'
-                                : isApproaching
-                                ? 'bg-yellow-500/5 border-yellow-500/30 border-l-4 border-l-yellow-500/60'
-                                : 'bg-slate-700/30 border-slate-600'
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-4">
-                              <div className="flex-1 min-w-0">
-                                {/* Syor label + urgency badges */}
-                                <div className="flex items-center gap-2 flex-wrap mb-3">
-                                  {group.syors.length > 1 && (
-                                    <span className="text-xs font-bold px-2.5 py-1 bg-slate-600/80 text-slate-200 rounded-lg">
-                                      Syor {syorIdx + 1}
-                                    </span>
-                                  )}
-                                  {isOverdue && (
-                                    <span className="text-xs px-2 py-1 bg-red-500/30 text-red-200 border-2 border-red-500 rounded-full font-bold animate-pulse">
-                                      🔴 TERTUNGGAK ({Math.abs(daysUntilDeadline)} hari lepas)
-                                    </span>
-                                  )}
-                                  {isOverdueInAction && (
-                                    <span className="text-xs px-2 py-1 bg-yellow-500/30 text-yellow-200 border-2 border-yellow-500 rounded-full font-bold animate-pulse">
-                                      🟡 Masih dalam Tindakan
-                                    </span>
-                                  )}
-                                  {isUrgent && !isOverdue && (
-                                    <span className="text-xs px-2 py-1 bg-orange-500/30 text-orange-200 border-2 border-orange-500 rounded-full font-bold animate-pulse">
-                                      ⚠️ SEGERA ({daysUntilDeadline} hari lagi)
-                                    </span>
-                                  )}
-                                  {isApproaching && !isUrgent && !isOverdue && (
-                                    <span className="text-xs px-2 py-1 bg-yellow-500/20 text-yellow-200 border border-yellow-500/30 rounded-full">
-                                      ⏰ {daysUntilDeadline} hari lagi
-                                    </span>
-                                  )}
-                                </div>
-
-                                {/* Ditugaskan kepada */}
-                                <div className="flex items-start gap-1.5 text-sm mb-1.5 flex-wrap">
-                                  <span className="text-slate-400 shrink-0">Ditugaskan kepada:</span>
-                                  {assignedDepartments.length > 0 || assignedJPNs.length > 0 ? (
-                                    <div className="flex flex-wrap gap-1">
-                                      {assignedDepartments.map((dept: any) => {
-                                        const isMatch = searchTugasan && dept.name?.toLowerCase().includes(searchTugasan.toLowerCase())
-                                        return (
-                                          <span key={dept.id} className={isMatch
-                                            ? 'text-yellow-300 font-semibold bg-yellow-500/20 px-1.5 py-0.5 rounded'
-                                            : 'text-blue-300 font-medium'
-                                          }>{dept.name}</span>
-                                        )
-                                      })}
-                                      {assignedJPNs.map((jpn: any) => {
-                                        const isMatch = searchTugasan && jpn.name?.toLowerCase().includes(searchTugasan.toLowerCase())
-                                        return (
-                                          <span
-                                            key={jpn.id}
-                                            className={isMatch
-                                              ? 'text-yellow-300 font-semibold bg-yellow-500/20 px-1.5 py-0.5 rounded'
-                                              : 'text-green-300 font-medium'
-                                            }
-                                          >
-                                            {jpn.name}
-                                          </span>
-                                        )
-                                      })}
-                                    </div>
-                                  ) : (
-                                    <span className="text-slate-500 italic">Tidak ditetapkan</span>
-                                  )}
-                                </div>
-
-                                {/* Dicipta oleh */}
-                                {item.creator && (
-                                  <p className="text-sm text-slate-400 mb-1.5">
-                                    Dicipta oleh:{' '}
-                                    <span className="text-blue-300 font-medium">{item.creator.name}</span>
-                                    {item.creator.sector && (
-                                      <span className="text-slate-500"> ({item.creator.sector})</span>
-                                    )}
-                                  </p>
-                                )}
-
-                                {/* Tarikh */}
-                                <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs mt-1">
-                                  {responseDeadline && (
-                                    <span className={
-                                      isOverdue ? 'text-red-400 font-bold' :
-                                      isUrgent ? 'text-orange-400 font-bold' :
-                                      isApproaching ? 'text-yellow-400' : 'text-slate-400'
-                                    }>
-                                      🕐 Tarikh Akhir Maklum Balas: {responseDeadline.toLocaleDateString('ms-MY')}
-                                    </span>
-                                  )}
-                                  <span className="text-slate-400">
-                                    Jangkaan Tarikh Akhir Tindakan: {dueDate.toLocaleDateString('ms-MY')}
-                                  </span>
-                                </div>
-
-                                {/* Respon terkini */}
-                                {latestStatus?.comments && (
-                                  <div className="mt-2 text-xs bg-slate-800/40 rounded-lg p-2 border border-slate-700">
-                                    <span className="text-slate-300 font-medium">Respon terkini: </span>
-                                    <RichTextRenderer text={latestStatus.comments} className="text-slate-400" />
-                                  </div>
-                                )}
-                              </div>
-
-                              {/* Kanan: status + link */}
-                              <div className="shrink-0 flex flex-col items-end gap-2">
-                                <span className={`cloudpeak-badge inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium ${getStatusColor(statusType as 'belum_selesai' | 'dalam_tindakan' | 'selesai')}`}>
-                                  <div className={`w-1.5 h-1.5 rounded-full ${
-                                    statusType === 'selesai' ? 'bg-green-400' :
-                                    statusType === 'dalam_tindakan' ? 'bg-yellow-400' :
-                                    'bg-red-400'
-                                  }`} />
-                                  {getStatusText(statusType as 'belum_selesai' | 'dalam_tindakan' | 'selesai')}
-                                </span>
-                                <Link
-                                  href={`/syor/${item.id}`}
-                                  className="cloudpeak-button inline-block px-3 py-1.5 rounded-lg text-xs font-medium transition-all hover:scale-105"
-                                >
-                                  Lihat Perincian →
-                                </Link>
-                              </div>
-                            </div>
-                          </div>
-                        )
-                      })}
-                    </div>
+        {groupedSyor.length > 0 ? (
+          <div className="space-y-3">
+            {paginatedGroups.map((group, groupIdx) => {
+              const globalGroupIdx = (safePage - 1) * PAGE_SIZE + groupIdx + 1
+              return (
+                <section key={`group-${groupIdx}`} className="overflow-hidden rounded-xl border border-line bg-panel">
+                  {/* Group Header — Nama Pemeriksaan */}
+                  <div className="flex items-start gap-3 border-b border-line bg-sunken/60 px-4 py-3 sm:px-5">
+                    <span className="tabular mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-xs font-semibold text-brand-ink">
+                      {globalGroupIdx}
+                    </span>
+                    <h2 className="flex-1 font-semibold leading-snug text-ink">{group.title}</h2>
+                    {group.syors.length > 1 && <Badge tone="neutral" className="tabular">{group.syors.length} syor</Badge>}
                   </div>
-                )
-              })}
-            </div>
-          ) : (
-            <div className="text-center py-16">
-              <div className="w-20 h-20 bg-slate-600/30 rounded-full flex items-center justify-center mx-auto mb-6">
-                <svg className="w-10 h-10 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-              </div>
-              <h3 className="text-xl font-bold text-white mb-3">Tiada Perakuan Menteri dijumpai</h3>
-              <p className="text-slate-300 mb-6">
+
+                  {/* Sub-items: satu baris per syor */}
+                  <div className="divide-y divide-line">
+                    {group.syors.map((item: any, syorIdx: number) => {
+                      const isRestrictedRole = user?.role === 'penyelaras_bahagian' || user?.role === 'penyelaras_jpn' || user?.role === 'penyelaras_jnn'
+                      // Use state (jnnZoneJpnIds) for rendering — state triggers re-renders, ref is fallback
+                      const zoneIds = jnnZoneJpnIds.length > 0
+                        ? jnnZoneJpnIds
+                        : jnnZoneJpnIdsRef.current.length > 0
+                        ? jnnZoneJpnIdsRef.current
+                        : [user.jpn_id]
+                      const visibleStatusTracking: any[] = (item.status_tracking || []).filter((st: any) => {
+                        if (!isRestrictedRole) return true
+                        if (user?.role === 'penyelaras_bahagian') return st.assigned_department?.id === user.department_id
+                        if (user?.role === 'penyelaras_jpn' || user?.role === 'penyelaras_jnn') {
+                          return zoneIds.includes(st.assigned_jpn?.id)
+                        }
+                        return true
+                      })
+
+                      const sortedST = [...visibleStatusTracking].sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
+                      const latestStatus = sortedST[0]
+                      const statusType = getSyorStatusForUser(
+                        item.status_tracking, user?.role || '',
+                        user?.department_id, user?.jpn_id,
+                        user?.role === 'penyelaras_jnn' ? zoneIds : null
+                      )
+
+                      const assignedDepartments = visibleStatusTracking
+                        .filter((st: any) => st.assigned_department)
+                        .map((st: any) => st.assigned_department)
+                        .filter((dept: any, i: number, self: any[]) => i === self.findIndex((d: any) => d?.id === dept?.id))
+
+                      const assignedJPNs = visibleStatusTracking
+                        .filter((st: any) => st.assigned_jpn)
+                        .map((st: any) => st.assigned_jpn)
+                        .filter((jpn: any, i: number, self: any[]) => i === self.findIndex((j: any) => j?.id === jpn?.id))
+
+                      const today = new Date()
+                      const responseDeadline = item.response_deadline ? new Date(item.response_deadline) : null
+                      const dueDate = new Date(item.due_date)
+                      const daysUntilDeadline = Math.ceil(((responseDeadline || dueDate).getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+
+                      const isOverdue = daysUntilDeadline < 0 && statusType === 'belum_selesai'
+                      const isOverdueInAction = daysUntilDeadline < 0 && statusType === 'dalam_tindakan'
+                      const isUrgent = daysUntilDeadline <= 3 && daysUntilDeadline >= 0 && statusType !== 'selesai'
+                      const isApproaching = daysUntilDeadline <= 7 && daysUntilDeadline > 3 && statusType !== 'selesai'
+                      const matches = (name?: string) => Boolean(searchTugasan && name?.toLowerCase().includes(searchTugasan.toLowerCase()))
+
+                      return (
+                        <div
+                          key={item.id}
+                          className={`group/row flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-sunken/50 sm:flex-row sm:items-start sm:justify-between sm:px-5 ${urgencyEdge(isOverdue, isOverdueInAction, isUrgent, isApproaching)}`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            {/* Syor label + urgency badges */}
+                            {(group.syors.length > 1 || isOverdue || isOverdueInAction || isUrgent || isApproaching) && (
+                              <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                                {group.syors.length > 1 && (
+                                  <span className="rounded bg-raised px-1.5 py-0.5 text-[0.6875rem] font-semibold text-ink-muted ring-1 ring-line">
+                                    Syor {syorIdx + 1}
+                                  </span>
+                                )}
+                                <UrgencyBadge
+                                  days={daysUntilDeadline}
+                                  isOverdue={isOverdue}
+                                  isOverdueInAction={isOverdueInAction}
+                                  isUrgent={isUrgent && !isOverdue}
+                                  isApproaching={isApproaching && !isUrgent && !isOverdue}
+                                />
+                              </div>
+                            )}
+
+                            {/* Ditugaskan kepada */}
+                            <div className="flex flex-wrap items-center gap-1.5 text-[0.8125rem] text-ink-muted">
+                              <span className="shrink-0">Ditugaskan kepada:</span>
+                              {assignedDepartments.length > 0 || assignedJPNs.length > 0 ? (
+                                <>
+                                  {assignedDepartments.map((dept: any) => (
+                                    <EntityChip key={dept.id} name={dept.name} type="bahagian" highlight={matches(dept.name)} />
+                                  ))}
+                                  {assignedJPNs.map((jpn: any) => (
+                                    <EntityChip key={jpn.id} name={jpn.name} type="jpn" highlight={matches(jpn.name)} />
+                                  ))}
+                                </>
+                              ) : (
+                                <span className="italic text-ink-faint">Tidak ditetapkan</span>
+                              )}
+                            </div>
+
+                            {/* Dicipta oleh */}
+                            {item.creator && (
+                              <p className="mt-1.5 text-xs text-ink-muted">
+                                Dicipta oleh <span className="text-ink">{item.creator.name}</span>
+                                {item.creator.sector && <span> · {item.creator.sector}</span>}
+                              </p>
+                            )}
+
+                            {/* Tarikh */}
+                            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-ink-muted tabular">
+                              {responseDeadline && (
+                                <span className={isOverdue ? 'font-semibold text-bad-ink' : isUrgent || isApproaching ? 'font-medium text-warn-ink' : ''}>
+                                  Tarikh akhir maklum balas: {responseDeadline.toLocaleDateString('ms-MY')}
+                                </span>
+                              )}
+                              <span>Jangkaan tarikh akhir tindakan: {dueDate.toLocaleDateString('ms-MY')}</span>
+                            </div>
+
+                            {/* Respon terkini */}
+                            {latestStatus?.comments && (
+                              <div className="mt-2.5 rounded-lg border border-line bg-sunken px-3 py-2 text-xs">
+                                <span className="font-medium text-ink">Respon terkini: </span>
+                                <RichTextRenderer text={latestStatus.comments} className="text-ink-muted" />
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Kanan: status + link */}
+                          <div className="flex shrink-0 items-center gap-2 sm:flex-col sm:items-end">
+                            <StatusBadge status={statusType as StatusType} />
+                            <Link
+                              href={`/syor/${item.id}`}
+                              className={`${buttonVariants({ variant: 'secondary', size: 'sm' })} group-hover/row:border-brand/50 group-hover/row:text-brand-ink`}
+                            >
+                              Lihat perincian <ArrowRight aria-hidden="true" />
+                            </Link>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </section>
+              )
+            })}
+          </div>
+        ) : (
+          <EmptyState
+            icon={<FileText />}
+            title="Tiada Perakuan Menteri dijumpai"
+            description={
+              <>
                 {user?.role === 'penyelaras_bahagian' && userDetails?.department
                   ? `Tiada Perakuan Menteri yang ditetapkan kepada ${userDetails.department.name} lagi.`
                   : user?.role === 'penyelaras_jpn' && userDetails?.jpn
                   ? `Tiada Perakuan Menteri yang ditetapkan kepada ${userDetails.jpn.name} lagi.`
                   : user?.role === 'peneraju_pemeriksaan' && userDetails?.sector
                   ? `Tiada Perakuan Menteri untuk sektor ${userDetails.sector} lagi.`
-                  : 'Tiada Perakuan Menteri yang sepadan dengan penapis semasa.'
-                }
-              </p>
-              {(user?.role === 'penyelaras_bahagian' || user?.role === 'penyelaras_jpn' || user?.role === 'peneraju_pemeriksaan') && (
-                <div className="cloudpeak-card p-6 max-w-lg mx-auto">
-                  <p className="text-sm text-blue-300">
-                    💡 <strong>Nota:</strong> Anda hanya dapat melihat Perakuan Menteri yang ditetapkan kepada {
+                  : 'Tiada Perakuan Menteri yang sepadan dengan penapis semasa.'}
+                {(user?.role === 'penyelaras_bahagian' || user?.role === 'penyelaras_jpn' || user?.role === 'peneraju_pemeriksaan') && (
+                  <span className="mt-2 block">
+                    Anda hanya dapat melihat Perakuan Menteri yang ditetapkan kepada {
                       user.role === 'penyelaras_bahagian' && userDetails?.department ? userDetails.department.name :
                       user.role === 'penyelaras_jpn' && userDetails?.jpn ? `${userDetails.jpn.name}, ${userDetails.jpn.state}` :
                       user.role === 'peneraju_pemeriksaan' && userDetails?.sector ? `sektor ${userDetails.sector}` :
                       'unit anda'
-                    }. 
-                    Hubungi admin jika anda memerlukan akses kepada Perakuan Menteri lain.
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-sm text-slate-400">
-              Halaman <span className="text-white font-medium">{safePage}</span> daripada <span className="text-white font-medium">{totalPages}</span>
-              {' '}· <span className="text-white font-medium">{groupedSyor.length}</span> pemeriksaan (<span className="text-white font-medium">{filteredSyor.length}</span> syor)
-            </p>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setCurrentPage(1)}
-                disabled={safePage === 1}
-                className="px-3 py-2 rounded-lg bg-slate-700 text-white text-sm disabled:opacity-40 hover:bg-slate-600 transition-colors"
-              >
-                «
-              </button>
-              <button
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                disabled={safePage === 1}
-                className="px-4 py-2 rounded-lg bg-slate-700 text-white text-sm disabled:opacity-40 hover:bg-slate-600 transition-colors"
-              >
-                ‹ Sebelum
-              </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1)
-                .filter(p => p === 1 || p === totalPages || Math.abs(p - safePage) <= 2)
-                .reduce<(number | '...')[]>((acc, p, i, arr) => {
-                  if (i > 0 && (p as number) - (arr[i - 1] as number) > 1) acc.push('...')
-                  acc.push(p)
-                  return acc
-                }, [])
-                .map((p, i) =>
-                  p === '...' ? (
-                    <span key={`ellipsis-${i}`} className="text-slate-400 px-1">…</span>
-                  ) : (
-                    <button
-                      key={p}
-                      onClick={() => setCurrentPage(p as number)}
-                      className={`px-3 py-2 rounded-lg text-sm transition-colors ${
-                        safePage === p
-                          ? 'bg-blue-600 text-white font-bold'
-                          : 'bg-slate-700 text-white hover:bg-slate-600'
-                      }`}
-                    >
-                      {p}
-                    </button>
-                  )
+                    }. Hubungi admin jika anda memerlukan akses kepada Perakuan Menteri lain.
+                  </span>
                 )}
-              <button
-                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                disabled={safePage === totalPages}
-                className="px-4 py-2 rounded-lg bg-slate-700 text-white text-sm disabled:opacity-40 hover:bg-slate-600 transition-colors"
-              >
-                Seterus ›
-              </button>
-              <button
-                onClick={() => setCurrentPage(totalPages)}
-                disabled={safePage === totalPages}
-                className="px-3 py-2 rounded-lg bg-slate-700 text-white text-sm disabled:opacity-40 hover:bg-slate-600 transition-colors"
-              >
-                »
-              </button>
-            </div>
-          </div>
+              </>
+            }
+          />
         )}
 
-      </div>
+        {/* Pagination */}
+        <div className="mt-5">
+          <Pager page={safePage} total={totalPages} onChange={setCurrentPage} spread={2} />
+        </div>
+      </PageContainer>
     </div>
   )
 }

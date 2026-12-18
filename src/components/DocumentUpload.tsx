@@ -82,15 +82,15 @@ export default function DocumentUpload({ syorId, onUploadSuccess, disabled }: Do
             className="hidden"
           />
           <div
-            className={`px-4 py-2 border border-dashed rounded-lg text-center cursor-pointer transition-all duration-200 ${
+            className={`px-4 py-3 border border-dashed rounded-lg text-[0.875rem] text-center cursor-pointer transition-all duration-200 ${
               uploading || disabled
-                ? 'bg-slate-800/30 cursor-not-allowed text-slate-500 border-slate-600'
-                : 'bg-slate-700/30 border-slate-500 text-slate-200 hover:bg-slate-600/40 hover:border-slate-400 hover:text-white'
+                ? 'bg-sunken/50 cursor-not-allowed text-ink-faint border-line'
+                : 'bg-sunken border-line-strong text-ink hover:border-brand hover:bg-brand-soft hover:text-brand-ink'
             }`}
           >
             {uploading ? (
               <div className="flex items-center justify-center space-x-2">
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-brand"></div>
                 <span>Memuat naik...</span>
               </div>
             ) : (
@@ -106,12 +106,12 @@ export default function DocumentUpload({ syorId, onUploadSuccess, disabled }: Do
       </div>
 
       {error && (
-        <div className="text-sm text-red-400 bg-red-900/20 border border-red-600/30 p-3 rounded-lg">
+        <div className="text-sm text-bad-ink bg-bad-soft border border-bad/30 p-3 rounded-lg">
           {error}
         </div>
       )}
 
-      <div className="text-xs text-slate-400">
+      <div className="text-xs text-ink-muted">
         Hanya fail PDF dibenarkan. Maksimum saiz: 10MB
       </div>
     </div>

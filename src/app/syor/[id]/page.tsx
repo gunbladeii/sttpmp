@@ -8,7 +8,14 @@ import DashboardHeader from '@/components/DashboardHeader'
 import DocumentUpload from '@/components/DocumentUpload'
 import DocumentList from '@/components/DocumentList'
 import RichTextRenderer from '@/components/RichTextRenderer'
-import { getStatusColor, formatDate, getStatusText, capitalizeWords } from '@/lib/utils'
+import { formatDate, capitalizeWords } from '@/lib/utils'
+import { AlertTriangle, ArrowLeft, FileX, Pencil, Save, Search, Trash2 } from 'lucide-react'
+import { Badge, StatusBadge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardBody, CardHeader } from '@/components/ui/card'
+import { Alert, Field, Input, Select, Spinner } from '@/components/ui/field'
+import { EmptyState, PageContainer, Skeleton } from '@/components/ui/page'
+import { EntityChip } from '@/components/syor/syor-ui'
 
 interface Department {
   id: string
@@ -821,36 +828,35 @@ export default function SyorDetailsPage() {
   // Show loading if either auth is loading or data is loading
   if (authLoading || loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-6"></div>
-          <p className="text-slate-300 text-lg">
-            {authLoading ? 'Mengesahkan pengguna...' : 'Memuat butiran Perakuan Menteri...'}
+      <div className="min-h-screen overflow-x-clip">
+        <DashboardHeader />
+        <PageContainer>
+          <Skeleton className="h-4 w-48" />
+          <Skeleton className="mt-4 h-8 w-2/3" />
+          <Skeleton className="mt-2 h-4 w-80" />
+          <div className="mt-6 grid gap-4 lg:grid-cols-3">
+            <div className="space-y-4 lg:col-span-2">
+              <Skeleton className="h-48 rounded-xl" />
+              <Skeleton className="h-64 rounded-xl" />
+            </div>
+            <Skeleton className="h-80 rounded-xl" />
+          </div>
+          <p className="mt-4 flex items-center gap-2 text-[0.8125rem] text-ink-muted">
+            <Spinner /> {authLoading ? 'Mengesahkan pengguna…' : 'Memuat butiran Perakuan Menteri…'}
           </p>
-        </div>
+        </PageContainer>
       </div>
     )
   }
 
-  if (error) {
+  if (error && !syor) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="max-w-md mx-auto cloudpeak-card p-8">
-          <div className="text-center">
-            <div className="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center mx-auto mb-6">
-              <svg className="w-8 h-8 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <h3 className="text-xl font-bold text-white mb-3">Ralat Memuat Syor</h3>
-            <p className="text-slate-300 mb-6">{error}</p>
-            <button
-              onClick={() => router.back()}
-              className="cloudpeak-button px-6 py-3 rounded-lg transition-all"
-            >
-              Kembali
-            </button>
-          </div>
+      <div className="flex min-h-screen items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl border border-line bg-panel p-6">
+          <Alert tone="bad" title="Ralat memuat syor">{error}</Alert>
+          <Button variant="secondary" className="mt-4 w-full" onClick={() => router.back()}>
+            <ArrowLeft aria-hidden="true" /> Kembali
+          </Button>
         </div>
       </div>
     )
@@ -858,16 +864,12 @@ export default function SyorDetailsPage() {
 
   if (!syor) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <h3 className="text-xl font-bold text-white mb-4">Syor Tidak Dijumpai</h3>
-          <button
-            onClick={() => router.back()}
-            className="cloudpeak-button px-6 py-3 rounded-lg transition-all"
-          >
-            Kembali
-          </button>
-        </div>
+      <div className="flex min-h-screen items-center justify-center p-4">
+        <EmptyState
+          icon={<FileX />}
+          title="Syor tidak dijumpai"
+          action={<Button variant="secondary" onClick={() => router.back()}><ArrowLeft aria-hidden="true" /> Kembali</Button>}
+        />
       </div>
     )
   }
@@ -927,570 +929,349 @@ export default function SyorDetailsPage() {
   const isPenyelaras = user?.role === 'penyelaras_bahagian' || user?.role === 'penyelaras_jpn' || user?.role === 'penyelaras_jnn'
   const showUploadReminderBanner = isPenyelaras && documents.length > 0 && !hasProperResponse
 
+  // ── presentation-only values ──
+  const editingBasic = isEditing && canEditBasicInfo
+  const notSet = <span className="text-ink-faint">Tidak berkaitan</span>
+  const statusOf = (s?: string) => (s || 'belum_selesai') as StatusType
+  const dotFor = (s?: string) => (s === 'selesai' ? 'bg-ok' : s === 'dalam_tindakan' ? 'bg-warn' : 'bg-bad')
+  const entityLabel = (st: NonNullable<typeof latestStatus>) =>
+    st.assigned_jpn
+      ? `${st.assigned_jpn.name} (${st.assigned_jpn.state})`
+      : st.assigned_department
+      ? `${st.assigned_department.name} (${st.assigned_department.code})`
+      : '-'
+  const daysToResponse = syor.response_deadline && syor.response_deadline !== '-'
+    ? Math.ceil((new Date(syor.response_deadline).getTime() - Date.now()) / 86_400_000)
+    : null
+  const isAdminOrPeneraju = user?.role === 'admin' || user?.role === 'peneraju_pemeriksaan'
+  const visibleHistory = (syor.status_tracking || []).filter((status) => {
+    // Admin & peneraju see all entries
+    if (!user) return false
+    if (user.role === 'admin' || user.role === 'peneraju_pemeriksaan') return true
+    // Penyelaras bahagian — only their department's entries
+    if (user.role === 'penyelaras_bahagian') return status.assigned_department?.id === user.department_id
+    // Penyelaras JPN/JNN — only their JPN's entries (JNN: all JPNs in zone)
+    if (user.role === 'penyelaras_jpn' || user.role === 'penyelaras_jnn') {
+      const ids = (user.role === 'penyelaras_jnn' && jnnZoneJpnIdsRef.current.length > 0) ? jnnZoneJpnIdsRef.current : [user.jpn_id]
+      return ids.includes(status.assigned_jpn?.id)
+    }
+    return true
+  })
+  const fieldBox = 'w-full rounded-lg border border-line-strong bg-sunken px-3 py-2 text-[0.9375rem] text-ink placeholder:text-ink-faint outline-none focus:border-brand focus:ring-2 focus:ring-brand-soft'
+
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-clip">
       <DashboardHeader />
-      <div className="container mx-auto px-4 py-8">
-        <div className="max-w-5xl mx-auto">
-          {/* Header */}
-          <div className="mb-8 flex items-center justify-between">
-            <div>
-              <button
-                onClick={() => router.back()}
-                className="mb-6 text-blue-400 hover:text-blue-300 flex items-center gap-2 transition-colors"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                </svg>
-                Kembali ke Senarai Perakuan Menteri
-              </button>
-              <h1 className="text-4xl font-bold cloudpeak-title mb-3">Butiran Perakuan Menteri</h1>
-              <p className="text-slate-300 text-lg">
-                Dicipta pada {formatDate(syor.created_at)} oleh {syor.creator?.name}
+      <PageContainer>
+        <button
+          type="button"
+          onClick={() => router.back()}
+          className="mb-4 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-ink-muted transition-colors hover:text-ink"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Kembali ke senarai Perakuan Menteri
+        </button>
+
+        {/* Header */}
+        <div className="relative mb-5">
+          <div aria-hidden="true" className="pointer-events-none absolute -top-20 left-1/4 h-48 w-[32rem] rounded-full bg-brand/15 blur-3xl" />
+          <div className="relative flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <StatusBadge status={overallStatus} />
+                {totalEntities > 0 && (
+                  <Badge tone="neutral" className="tabular">{selesaiCount}/{totalEntities} JPN/Bahagian selesai</Badge>
+                )}
+                {daysToResponse !== null && overallStatus !== 'selesai' && daysToResponse <= 7 && (
+                  <Badge tone={daysToResponse < 0 ? 'bad' : 'warn'} dot className="tabular">
+                    {daysToResponse < 0 ? `Maklum balas lewat ${Math.abs(daysToResponse)} hari` : daysToResponse === 0 ? 'Maklum balas hari ini' : `Maklum balas ${daysToResponse} hari lagi`}
+                  </Badge>
+                )}
+              </div>
+              <h1 className="text-[1.5rem] font-semibold leading-snug tracking-tight text-ink">
+                {!syor.title || syor.title === '-' ? 'Tidak Berkaitan' : syor.title}
+              </h1>
+              <p className="mt-1 text-[0.8125rem] text-ink-muted">
+                Dicipta pada {formatDate(syor.created_at)} oleh <span className="text-ink">{syor.creator?.name}</span>
               </p>
             </div>
-            
+
             {canEdit && (
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-2">
                 {!isEditing ? (
                   <>
-                    <button
-                      onClick={() => setIsEditing(true)}
-                      className="cloudpeak-button px-6 py-3 rounded-lg font-medium transition-all transform hover:scale-105"
-                    >
-                      Edit Perakuan Menteri
-                    </button>
+                    <Button onClick={() => setIsEditing(true)}>
+                      <Pencil aria-hidden="true" /> Edit Perakuan Menteri
+                    </Button>
                     {/* Admin-only delete button */}
                     {user?.role === 'admin' && (
-                      <button
-                        onClick={() => setShowDeleteConfirm(true)}
-                        className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-all transform hover:scale-105"
-                        title="Hanya admin boleh memadam Perakuan Menteri"
-                      >
-                        🗑️ Padam Perakuan Menteri
-                      </button>
+                      <Button variant="danger" onClick={() => setShowDeleteConfirm(true)} title="Hanya admin boleh memadam Perakuan Menteri">
+                        <Trash2 aria-hidden="true" /> Padam
+                      </Button>
                     )}
                   </>
                 ) : (
                   <>
-                    <button
-                      onClick={() => { setIsEditing(false); setEntityResponses({}) }}
-                      className="px-6 py-3 border border-slate-500 text-slate-300 rounded-lg hover:bg-slate-600/30 transition-all font-medium"
-                    >
+                    <Button variant="secondary" onClick={() => { setIsEditing(false); setEntityResponses({}) }}>
                       Batal
-                    </button>
-                    <button
-                      onClick={handleSave}
-                      disabled={saving}
-                      className="cloudpeak-button px-6 py-3 rounded-lg font-medium bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 disabled:opacity-50 transition-all transform hover:scale-105"
-                    >
-                      {saving ? 'Menyimpan...' : 'Simpan'}
-                    </button>
+                    </Button>
+                    <Button onClick={handleSave} disabled={saving}>
+                      {saving ? <><Spinner /> Menyimpan…</> : <><Save aria-hidden="true" /> Simpan</>}
+                    </Button>
                   </>
                 )}
               </div>
             )}
           </div>
+        </div>
 
-          {/* Error/Success Messages */}
-          {error && (
-            <div className="mb-6 p-4 bg-red-500/20 border border-red-500/30 rounded-lg">
-              <p className="text-red-300 text-sm">{error}</p>
-            </div>
-          )}
-          
-          {success && (
-            <div className="mb-6 p-4 bg-green-500/20 border border-green-500/30 rounded-lg">
-              <p className="text-green-300 text-sm">{success}</p>
-            </div>
-          )}
+        {/* Error/Success Messages */}
+        {error && <Alert tone="bad" className="mb-4">{error}</Alert>}
+        {success && <Alert tone="ok" className="mb-4">{success}</Alert>}
+        {isEditing && (
+          <Alert tone="info" className="mb-4">Mod edit aktif. Klik <strong>Simpan</strong> di atas apabila selesai.</Alert>
+        )}
 
-          {/* Main Content */}
-          <div className="cloudpeak-card rounded-xl overflow-hidden">
-            {/* Status Header */}
-            <div className="px-8 py-6 bg-slate-700/30 border-b border-slate-600">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <span 
-                    className={`cloudpeak-badge px-4 py-2 text-sm font-medium rounded-full ${getStatusColor(overallStatus)}`}
-                  >
-                    {getStatusText(overallStatus)}
-                  </span>
-                  {totalEntities > 0 && (
-                    <span className="text-sm text-slate-400">
-                      Selesai: <span className="text-white font-medium">{selesaiCount}/{totalEntities}</span> JPN/Bahagian
-                    </span>
-                  )}
-                </div>
-                <div className="text-sm text-slate-400">
-                  ID: <span className="text-white font-mono">{syor.id}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-8 space-y-8">
-              {/* Title */}
-              <div>
-                <label className="block text-sm font-medium text-white mb-3">
-                  Nama Pemeriksaan
-                </label>
-                {isEditing && canEditBasicInfo ? (
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={pemeriksaanSearch}
-                      onChange={(e) => {
-                        setPemeriksaanSearch(e.target.value)
-                        setShowPemeriksaanDropdown(true)
-                      }}
-                      onFocus={() => setShowPemeriksaanDropdown(true)}
-                      className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-slate-400"
-                      placeholder="Cari nama pemeriksaan..."
-                    />
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                      </svg>
+        <div className="grid gap-4 lg:grid-cols-3">
+          {/* ── Main column ── */}
+          <div className="min-w-0 space-y-4 lg:col-span-2">
+            {/* Kandungan syor */}
+            <Card>
+              <CardHeader title="Kandungan syor" description="Perakuan Menteri" />
+              <CardBody className="space-y-4">
+                {editingBasic && (
+                  <Field label="Nama pemeriksaan" htmlFor="pemeriksaan-search">
+                    <div className="relative">
+                      <Input
+                        id="pemeriksaan-search"
+                        icon={<Search />}
+                        value={pemeriksaanSearch}
+                        onChange={(e) => {
+                          setPemeriksaanSearch(e.target.value)
+                          setShowPemeriksaanDropdown(true)
+                        }}
+                        onFocus={() => setShowPemeriksaanDropdown(true)}
+                        placeholder="Cari nama pemeriksaan…"
+                        autoComplete="off"
+                      />
+                      {showPemeriksaanDropdown && filteredPemeriksaan.length > 0 && (
+                        <div className="absolute z-40 mt-1.5 max-h-64 w-full overflow-y-auto rounded-xl border border-line bg-raised shadow-2xl">
+                          {filteredPemeriksaan.map((item, index) => (
+                            <button
+                              key={index}
+                              type="button"
+                              onClick={() => handlePemeriksaanSelect(item.NamaPemeriksaan)}
+                              className="block w-full border-b border-line px-4 py-2.5 text-left transition-colors last:border-b-0 hover:bg-sunken"
+                            >
+                              <div className="text-[0.875rem] font-medium text-ink">{item.NamaPemeriksaan}</div>
+                              <div className="mt-0.5 text-xs text-ink-muted">Tahun: {item.Tahun}</div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {showPemeriksaanDropdown && filteredPemeriksaan.length === 0 && pemeriksaanSearch && (
+                        <div className="absolute z-40 mt-1.5 w-full rounded-xl border border-line bg-raised p-3 text-[0.8125rem] text-ink-muted shadow-2xl">
+                          Tiada pemeriksaan dijumpai untuk &quot;{pemeriksaanSearch}&quot;
+                        </div>
+                      )}
                     </div>
-                    
-                    {showPemeriksaanDropdown && filteredPemeriksaan.length > 0 && (
-                      <div className="absolute z-50 w-full mt-2 bg-slate-800 border border-slate-600 rounded-lg shadow-xl max-h-64 overflow-y-auto">
-                        {filteredPemeriksaan.map((item, index) => (
-                          <button
-                            key={index}
-                            type="button"
-                            onClick={() => handlePemeriksaanSelect(item.NamaPemeriksaan)}
-                            className="w-full text-left px-4 py-3 hover:bg-slate-700 transition-colors text-white border-b border-slate-700 last:border-b-0"
-                          >
-                            <div className="font-medium">{item.NamaPemeriksaan}</div>
-                            <div className="text-xs text-slate-400 mt-1">Tahun: {item.Tahun}</div>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    
-                    {showPemeriksaanDropdown && filteredPemeriksaan.length === 0 && pemeriksaanSearch && (
-                      <div className="absolute z-50 w-full mt-2 bg-slate-800 border border-slate-600 rounded-lg shadow-xl p-4">
-                        <p className="text-slate-400 text-sm">Tiada pemeriksaan dijumpai untuk &quot;{pemeriksaanSearch}&quot;</p>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <h2 className="text-2xl font-bold text-white">{!syor.title || syor.title === '-' ? 'Tidak Berkaitan' : syor.title}</h2>
+                  </Field>
                 )}
-              </div>
-
-              {/* Description */}
-              <div>
-                <label className="block text-sm font-medium text-white mb-3">
-                  Kandungan Syor (Perakuan Menteri)
-                </label>
-                {isEditing && canEditBasicInfo ? (
-                  <textarea
-                    name="description"
-                    value={formData.description.replace(/<[^>]+>/g, '')}
-                    onChange={handleInputChange}
-                    rows={6}
-                    className="w-full min-h-32 px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white focus:outline-none rich-text-content"
-                    placeholder="Masukkan kandungan syor..."
-                  />
+                {editingBasic ? (
+                  <Field label="Kandungan syor" htmlFor="syor-description">
+                    <textarea
+                      id="syor-description"
+                      name="description"
+                      value={formData.description.replace(/<[^>]+>/g, '')}
+                      onChange={handleInputChange}
+                      rows={6}
+                      className={`${fieldBox} rich-text-content min-h-32`}
+                      placeholder="Masukkan kandungan syor…"
+                    />
+                  </Field>
                 ) : (
-                  <div 
-                    className="rich-text-content bg-slate-700/30 p-6 rounded-lg leading-relaxed"
-                    style={{ color: '#cbd5e1 !important' }}
+                  <div
+                    className="rich-text-content leading-relaxed text-ink"
                     dangerouslySetInnerHTML={{ __html: (!syor.description || syor.description === '-' || syor.description === '<p>-</p>' || syor.description === '<p></p>' || syor.description.trim() === '') ? '<p>Tidak Berkaitan</p>' : syor.description }}
                   />
                 )}
-              </div>
+              </CardBody>
+            </Card>
 
-              {/* Assignment Info */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div>
-                  <label className="block text-sm font-medium text-white mb-3">
-                    Bahagian
-                  </label>
-                  {isEditing && canEditBasicInfo ? (
-                    <select
-                      name="assigned_to_department"
-                      value={formData.assigned_to_department}
-                      onChange={handleInputChange}
-                      className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                    >
-                      <option value="">Pilih Bahagian</option>
-                      {departments.map((dept) => (
-                        <option key={dept.id} value={dept.id}>
-                          {dept.name} ({dept.code})
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <div className="text-slate-300 text-lg">
-                      {syor.departments && syor.departments.length > 0 ? (
-                        <div className="space-y-2">
-                          {syor.departments.map((dept: any, index: number) => (
-                            <div key={dept.id || index} className="flex items-center gap-2">
-                              <span className="text-blue-400">•</span>
-                              <span>{dept.name} ({dept.code})</span>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <p>Tidak Berkaitan</p>
-                      )}
-                    </div>
-                  )}
-                </div>
+            {/* Action Section */}
+            {showUploadReminderBanner && !isEditing && (
+              <Alert tone="warn" title="Respon belum dihantar">
+                Anda telah memuat naik dokumen sokongan tetapi <strong>belum menghantar Tindakan &amp; Maklum Balas</strong>. Status &ldquo;Selesai&rdquo; tidak akan direkodkan oleh sistem sehingga respon dihantar.
+                <span className="mt-1.5 block text-xs opacity-80">Klik butang <strong>Edit</strong> di atas, isi status dan maklum balas, kemudian klik <strong>Simpan</strong>.</span>
+              </Alert>
+            )}
 
-                <div>
-                  <label className="block text-sm font-medium text-white mb-3">
-                    JPN
-                  </label>
-                  {isEditing && canEditBasicInfo ? (
-                    <select
-                      name="assigned_to_jpn"
-                      value={formData.assigned_to_jpn}
-                      onChange={handleInputChange}
-                      className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                    >
-                      <option value="">Pilih JPN</option>
-                      {jpns.map((jpn) => (
-                        <option key={jpn.id} value={jpn.id}>
-                          {jpn.name} ({jpn.state})
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <div className="text-slate-300 text-lg">
-                      {syor.jpns && syor.jpns.length > 0 ? (
-                        <div className="space-y-2">
-                          {syor.jpns.map((jpn: any, index: number) => (
-                            <div key={jpn.id || index} className="flex items-center gap-2">
-                              <span className="text-blue-400">•</span>
-                              <span>{jpn.name} ({jpn.state})</span>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <p>Tidak Berkaitan</p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Priority and Type */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div>
-                  <label className="block text-sm font-medium text-white mb-3">
-                    Keutamaan
-                  </label>
-                  {isEditing && canEditBasicInfo ? (
-                    <select
-                      name="priority"
-                      value={formData.priority}
-                      onChange={handleInputChange}
-                      className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                    >
-                      <option value="rendah">Rendah</option>
-                      <option value="sederhana">Sederhana</option>
-                      <option value="tinggi">Tinggi</option>
-                      <option value="kritikal">Kritikal</option>
-                    </select>
-                  ) : (
-                    <span className={`cloudpeak-badge px-4 py-2 text-sm font-medium rounded-full ${
-                      syor.priority === 'kritikal' ? 'bg-red-500/20 text-red-300 border-red-500/30' :
-                      syor.priority === 'tinggi' ? 'bg-orange-500/20 text-orange-300 border-orange-500/30' :
-                      syor.priority === 'sederhana' ? 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30' :
-                      'bg-green-500/20 text-green-300 border-green-500/30'
-                    }`}>
-                      {!syor.priority || syor.priority === '-' ? 'Tidak Berkaitan' : capitalizeWords(syor.priority)}
-                    </span>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-white mb-3">
-                    Jenis Pemeriksaan
-                  </label>
-                  {isEditing && canEditBasicInfo ? (
-                    <select
-                      name="pemeriksaan_type"
-                      value={formData.pemeriksaan_type}
-                      onChange={handleInputChange}
-                      className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                    >
-                      <option value="mata_pelajaran">Mata Pelajaran</option>
-                      <option value="keciciran_murid">Keciciran Murid</option>
-                      <option value="infrastruktur">Infrastruktur</option>
-                      <option value="kualiti_guru">Kualiti Guru</option>
-                      <option value="kurikulum">Kurikulum</option>
-                    </select>
-                  ) : (
-                    <p className="text-slate-300 text-lg">
-                      {!syor.pemeriksaan_type || syor.pemeriksaan_type === '-' ? 'Tidak Berkaitan' : capitalizeWords(syor.pemeriksaan_type.replace('_', ' '))}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Dates */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div>
-                  <label className="block text-sm font-medium text-white mb-3">
-                    Jangkaan Tarikh Akhir Tindakan
-                  </label>
-                  {isEditing && canEditBasicInfo ? (
-                    <input
-                      type="date"
-                      name="due_date"
-                      value={formData.due_date}
-                      onChange={handleInputChange}
-                      className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                    />
-                  ) : (
-                    <p className="text-slate-300 text-lg">{!syor.due_date || syor.due_date === '-' ? 'Tidak Berkaitan' : formatDate(syor.due_date)}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-white mb-3">
-                    Tarikh Akhir Maklum Balas
-                  </label>
-                  {isEditing && canEditBasicInfo ? (
-                    <input
-                      type="date"
-                      name="response_deadline"
-                      value={formData.response_deadline}
-                      onChange={handleInputChange}
-                      className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                    />
-                  ) : (
-                    <p className="text-slate-300 text-lg">{!syor.response_deadline || syor.response_deadline === '-' ? 'Tidak Berkaitan' : formatDate(syor.response_deadline)}</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Action Section */}
-              {showUploadReminderBanner && !isEditing && (
-                <div className="border-t border-amber-500/30 pt-6 mb-2">
-                  <div className="flex items-start gap-3 bg-amber-500/10 border border-amber-500/40 rounded-xl px-4 py-4">
-                    <span className="text-2xl mt-0.5">⚠️</span>
-                    <div>
-                      <p className="text-amber-300 font-semibold text-sm mb-1">Respon Belum Dihantar</p>
-                      <p className="text-amber-200/80 text-sm">Anda telah memuat naik dokumen sokongan tetapi <strong>belum menghantar Tindakan &amp; Maklum Balas</strong>. Status &ldquo;Selesai&rdquo; tidak akan dicapture oleh sistem sehingga respon dihantar.</p>
-                      <p className="text-amber-300/70 text-xs mt-2">👉 Klik butang <strong>Edit</strong> di bawah, isi status dan maklum balas, kemudian klik <strong>Simpan</strong>.</p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {(canEdit || canEditTindakan) && (
-                <div className="border-t border-slate-700/30 pt-8">
-                  <h3 className="text-xl font-semibold text-white mb-6">
-                    Tindakan &amp; Maklum Balas
-                  </h3>
-
+            {(canEdit || canEditTindakan) && (
+              <Card>
+                <CardHeader
+                  title="Tindakan & maklum balas"
+                  description={isAdminOrPeneraju ? 'Respons terkini setiap JPN / Bahagian yang ditugaskan' : 'Respons terkini bagi unit anda'}
+                />
+                <CardBody>
                   {/* VIEW MODE — admin/peneraju: per-entity summary */}
-                  {!isEditing && (user?.role === 'admin' || user?.role === 'peneraju_pemeriksaan') && (
-                    <div className="space-y-3">
+                  {!isEditing && isAdminOrPeneraju && (
+                    <div className="space-y-2.5">
                       {entityLatestList.length === 0 ? (
-                        <p className="text-slate-400 text-sm">Tiada maklum balas lagi.</p>
+                        <p className="text-[0.8125rem] text-ink-muted">Tiada maklum balas lagi.</p>
                       ) : (
-                        entityLatestList.map((st) => {
-                          const entityName = st.assigned_jpn
-                            ? `${st.assigned_jpn.name} (${st.assigned_jpn.state})`
-                            : st.assigned_department
-                            ? `${st.assigned_department.name} (${st.assigned_department.code})`
-                            : '-'
-                          const isJpn = !!st.assigned_jpn
-                          return (
-                            <div key={st.id} className="bg-slate-800/40 rounded-lg border border-slate-700/40 p-4">
-                              <div className="flex items-center gap-3 mb-2">
-                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full border ${isJpn ? 'bg-purple-500/20 text-purple-300 border-purple-500/30' : 'bg-blue-500/20 text-blue-300 border-blue-500/30'}`}>
-                                  {isJpn ? '🏛️' : '🏢'} {entityName}
-                                </span>
-                                <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${getStatusColor((st.status || 'belum_selesai') as StatusType)}`}>
-                                  {getStatusText((st.status || 'belum_selesai') as StatusType)}
-                                </span>
-                              </div>
-                              <p className="text-sm text-slate-200">
-                                {!st.comments || st.comments === '-' ? <span className="text-slate-500 italic">Tiada maklum balas</span> : st.comments}
-                              </p>
-                              {st.updated_at && (
-                                <p className="text-xs text-slate-400 mt-1.5">
-                                  {formatDate(st.updated_at)} oleh {st.updater?.name || '-'}
-                                </p>
-                              )}
+                        entityLatestList.map((st) => (
+                          <div key={st.id} className="rounded-lg border border-line bg-sunken/60 p-3.5">
+                            <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                              <EntityChip name={entityLabel(st)} type={st.assigned_jpn ? 'jpn' : 'bahagian'} />
+                              <StatusBadge status={statusOf(st.status)} />
                             </div>
-                          )
-                        })
+                            <p className="text-[0.875rem] text-ink">
+                              {!st.comments || st.comments === '-' ? <span className="italic text-ink-faint">Tiada maklum balas</span> : st.comments}
+                            </p>
+                            {st.updated_at && (
+                              <p className="mt-1.5 text-xs text-ink-muted">{formatDate(st.updated_at)} oleh {st.updater?.name || '-'}</p>
+                            )}
+                          </div>
+                        ))
                       )}
                     </div>
                   )}
 
                   {/* VIEW MODE — penyelaras: own entity only */}
-                  {!isEditing && user && user.role !== 'admin' && user.role !== 'peneraju_pemeriksaan' && (
-                    <div className="space-y-4">
-                      <div>
-                        <label className="block text-sm font-medium text-white mb-2">Status Tindakan (Anda)</label>
-                        <span className={`px-3 py-1 text-sm font-medium rounded-full ${getStatusColor((userLatestStatus?.status || 'belum_selesai') as StatusType)}`}>
-                          {getStatusText((userLatestStatus?.status || 'belum_selesai') as StatusType)}
-                        </span>
+                  {!isEditing && user && !isAdminOrPeneraju && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[0.8125rem] font-medium text-ink-muted">Status tindakan anda:</span>
+                        <StatusBadge status={statusOf(userLatestStatus?.status)} />
                       </div>
-                      <div>
-                        <label className="block text-sm font-medium text-white mb-2">Maklum Balas Tindakan (Anda)</label>
-                        <div className="bg-slate-800/30 p-4 rounded-lg border border-slate-700/30">
-                          <p className="text-slate-200">
-                            {!userLatestStatus?.comments || userLatestStatus.comments === '-'
-                              ? 'Belum ada maklum balas dihantar'
-                              : userLatestStatus.comments}
+                      <div className="rounded-lg border border-line bg-sunken/60 p-3.5">
+                        <p className="text-[0.875rem] text-ink">
+                          {!userLatestStatus?.comments || userLatestStatus.comments === '-'
+                            ? <span className="italic text-ink-faint">Belum ada maklum balas dihantar</span>
+                            : userLatestStatus.comments}
+                        </p>
+                        {userLatestStatus?.updated_at && (
+                          <p className="mt-1.5 text-xs text-ink-muted">
+                            Dikemas kini pada {formatDate(userLatestStatus.updated_at)} oleh {userLatestStatus.updater?.name}
                           </p>
-                          {userLatestStatus?.updated_at && (
-                            <p className="text-sm text-slate-400 mt-2">
-                              Dikemas kini pada {formatDate(userLatestStatus.updated_at)} oleh {userLatestStatus.updater?.name}
-                            </p>
-                          )}
-                        </div>
+                        )}
                       </div>
                     </div>
                   )}
 
                   {/* EDIT MODE — form for submitting new response */}
                   {isEditing && canEditTindakan && (
-                    <div className="space-y-6">
-
-                      {/* Admin / Peneraju — per-entity response panels */}
-                      {(user?.role === 'admin' || user?.role === 'peneraju_pemeriksaan') ? (
-                        <div className="space-y-4">
-                          <p className="text-sm text-slate-400">
-                            Hantar respon kepada setiap JPN / Bahagian secara berasingan. Biarkan kosong untuk skip.
-                          </p>
-                          {entityLatestList.length === 0 ? (
-                            <p className="text-slate-400 text-sm italic">Tiada entiti yang ditugaskan.</p>
-                          ) : (
-                            entityLatestList.map((st) => {
-                              const isJpn = !!st.assigned_jpn
-                              const entityKey = isJpn
-                                ? `jpn-${st.assigned_jpn!.id}`
-                                : `dept-${st.assigned_department!.id}`
-                              const entityName = isJpn
-                                ? `${st.assigned_jpn!.name} (${st.assigned_jpn!.state})`
-                                : `${st.assigned_department!.name} (${st.assigned_department!.code})`
-                              const resp = entityResponses[entityKey]
-                              return (
-                                <div key={entityKey} className="bg-slate-800/40 border border-slate-700/40 rounded-xl p-5 space-y-4">
-                                  {/* Entity header */}
-                                  <div className="flex items-center gap-3">
-                                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border ${isJpn ? 'bg-purple-500/20 text-purple-300 border-purple-500/30' : 'bg-blue-500/20 text-blue-300 border-blue-500/30'}`}>
-                                      {isJpn ? '🏛️' : '🏢'} {entityName}
-                                    </span>
-                                    {/* Current status */}
-                                    <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${getStatusColor((st.status || 'belum_selesai') as StatusType)}`}>
-                                      Semasa: {getStatusText((st.status || 'belum_selesai') as StatusType)}
-                                    </span>
+                    isAdminOrPeneraju ? (
+                      /* Admin / Peneraju — per-entity response panels */
+                      <div className="space-y-3">
+                        <p className="text-[0.8125rem] text-ink-muted">
+                          Hantar respon kepada setiap JPN / Bahagian secara berasingan. Biarkan kosong untuk langkau.
+                        </p>
+                        {entityLatestList.length === 0 ? (
+                          <p className="text-[0.8125rem] italic text-ink-faint">Tiada entiti yang ditugaskan.</p>
+                        ) : (
+                          entityLatestList.map((st) => {
+                            const isJpn = !!st.assigned_jpn
+                            const entityKey = isJpn
+                              ? `jpn-${st.assigned_jpn!.id}`
+                              : `dept-${st.assigned_department!.id}`
+                            const entityName = isJpn
+                              ? `${st.assigned_jpn!.name} (${st.assigned_jpn!.state})`
+                              : `${st.assigned_department!.name} (${st.assigned_department!.code})`
+                            const resp = entityResponses[entityKey]
+                            return (
+                              <div key={entityKey} className="space-y-3 rounded-xl border border-line bg-sunken/60 p-4">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <EntityChip name={entityName} type={isJpn ? 'jpn' : 'bahagian'} />
+                                  <span className="text-xs text-ink-muted">Semasa:</span>
+                                  <StatusBadge status={statusOf(st.status)} />
+                                </div>
+                                {st.comments && st.comments !== '-' && (
+                                  <div className="rounded-lg border-l-2 border-line-strong bg-panel px-3 py-2">
+                                    <p className="mb-0.5 text-xs text-ink-muted">Respon terakhir daripada {st.updater?.name || 'penyelaras'}:</p>
+                                    <p className="line-clamp-2 text-[0.8125rem] text-ink">{st.comments}</p>
                                   </div>
-                                  {/* Previous comments preview */}
-                                  {st.comments && st.comments !== '-' && (
-                                    <div className="bg-slate-900/40 rounded-lg p-3 border-l-2 border-slate-600">
-                                      <p className="text-xs text-slate-400 mb-1">Respon terakhir dari {st.updater?.name || 'penyelaras'}:</p>
-                                      <p className="text-sm text-slate-300 line-clamp-2">{st.comments}</p>
-                                    </div>
-                                  )}
-                                  {/* New response fields */}
-                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                    <div>
-                                      <label className="block text-xs font-medium text-slate-300 mb-1.5">Status Baharu</label>
-                                      <select
-                                        value={resp?.status || ''}
-                                        onChange={e => updateEntityResponse(entityKey, 'status', e.target.value)}
-                                        className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-sm text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                      >
-                                        <option value="">— Tidak ubah —</option>
-                                        <option value="belum_selesai">Belum Selesai</option>
-                                        <option value="dalam_tindakan">Dalam Tindakan</option>
-                                        <option value="selesai">Selesai</option>
-                                      </select>
-                                    </div>
-                                    <div className="sm:col-span-2">
-                                      <label className="block text-xs font-medium text-slate-300 mb-1.5">Respon / Catatan Baharu <span className="text-slate-500">(biarkan kosong untuk skip)</span></label>
+                                )}
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                  <Field label="Status baharu" htmlFor={`st-${entityKey}`}>
+                                    <Select
+                                      id={`st-${entityKey}`}
+                                      value={resp?.status || ''}
+                                      onChange={e => updateEntityResponse(entityKey, 'status', e.target.value)}
+                                      className="h-10"
+                                    >
+                                      <option value="">— Tidak ubah —</option>
+                                      <option value="belum_selesai">Belum Selesai</option>
+                                      <option value="dalam_tindakan">Dalam Tindakan</option>
+                                      <option value="selesai">Selesai</option>
+                                    </Select>
+                                  </Field>
+                                  <div className="sm:col-span-2">
+                                    <Field label="Respon / catatan baharu" htmlFor={`cm-${entityKey}`} aside={<span className="text-xs text-ink-faint">kosong = langkau</span>}>
                                       <textarea
+                                        id={`cm-${entityKey}`}
                                         value={resp?.comments || ''}
                                         onChange={e => updateEntityResponse(entityKey, 'comments', e.target.value)}
                                         rows={3}
-                                        className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-                                        placeholder={`Masukkan respon untuk ${entityName}...`}
+                                        className={`${fieldBox} resize-none text-[0.875rem]`}
+                                        placeholder={`Masukkan respon untuk ${entityName}…`}
                                       />
-                                    </div>
+                                    </Field>
                                   </div>
                                 </div>
-                              )
-                            })
-                          )}
-                        </div>
-                      ) : (
-                        /* Penyelaras — single response for own entity */
-                        <div className="space-y-4">
-                          <div>
-                            <label className="block text-sm font-medium text-white mb-3">Status Tindakan (Hantar Baharu)</label>
-                            <select
-                              name="tindakan_status"
-                              value={formData.tindakan_status}
-                              onChange={handleInputChange}
-                              className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                            >
-                              <option value="belum_selesai">Belum Selesai</option>
-                              <option value="dalam_tindakan">Dalam Tindakan</option>
-                              <option value="selesai">Selesai</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="block text-sm font-medium text-white mb-3">Maklum Balas Tindakan</label>
-                            <textarea
-                              name="tindakan_comments"
-                              value={formData.tindakan_comments}
-                              onChange={handleInputChange}
-                              rows={4}
-                              className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-slate-400"
-                              placeholder="Masukkan maklum balas tindakan yang telah diambil..."
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </div>
+                              </div>
+                            )
+                          })
+                        )}
+                      </div>
+                    ) : (
+                      /* Penyelaras — single response for own entity */
+                      <div className="space-y-4">
+                        <Field label="Status tindakan (hantar baharu)" htmlFor="tindakan_status">
+                          <Select id="tindakan_status" name="tindakan_status" value={formData.tindakan_status} onChange={handleInputChange}>
+                            <option value="belum_selesai">Belum Selesai</option>
+                            <option value="dalam_tindakan">Dalam Tindakan</option>
+                            <option value="selesai">Selesai</option>
+                          </Select>
+                        </Field>
+                        <Field label="Maklum balas tindakan" htmlFor="tindakan_comments">
+                          <textarea
+                            id="tindakan_comments"
+                            name="tindakan_comments"
+                            value={formData.tindakan_comments}
+                            onChange={handleInputChange}
+                            rows={5}
+                            className={fieldBox}
+                            placeholder="Masukkan maklum balas tindakan yang telah diambil…"
+                          />
+                        </Field>
+                      </div>
+                    )
                   )}
 
                   {!canEditTindakan && !isEditing && (
-                    <p className="text-xs text-amber-300 mt-2">
-                      💡 Hanya penyelaras bahagian/JPN yang ditugaskan boleh mengedit maklum balas tindakan
+                    <p className="mt-3 text-xs text-ink-muted">
+                      Hanya penyelaras Bahagian/JPN yang ditugaskan boleh mengedit maklum balas tindakan.
                     </p>
                   )}
-                </div>
-              )}
+                </CardBody>
+              </Card>
+            )}
 
-              {/* Document Section */}
-              <div className="border-t border-slate-700/30 pt-8">
-                <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-xl font-semibold text-white">
-                    Dokumen Sokongan
-                  </h3>
-                  {canUploadDocuments && (
-                    <span className="text-sm text-blue-400">
-                      Boleh muat naik dokumen PDF
-                    </span>
-                  )}
-                </div>
-
+            {/* Document Section */}
+            <Card>
+              <CardHeader
+                title="Dokumen sokongan"
+                description={canUploadDocuments ? 'Boleh muat naik dokumen PDF' : undefined}
+              />
+              <CardBody>
                 {/* Upload section for penyelaras */}
                 {canUploadDocuments && (
-                  <div className="mb-6">
-                    <DocumentUpload
-                      syorId={syorId}
-                      onUploadSuccess={handleDocumentUpload}
-                    />
+                  <div className="mb-4">
+                    <DocumentUpload syorId={syorId} onUploadSuccess={handleDocumentUpload} />
                     {showUploadReminderBanner && (
-                      <p className="mt-2 text-xs text-amber-400 flex items-center gap-1.5">
-                        <span>⚠️</span>
-                        <span>Dokumen berjaya dimuat naik. Sila isi <strong>Tindakan &amp; Maklum Balas</strong> dan klik Simpan untuk rekodkan status anda.</span>
+                      <p className="mt-2 text-xs text-warn-ink">
+                        Dokumen berjaya dimuat naik. Sila isi <strong>Tindakan &amp; Maklum Balas</strong> dan klik Simpan untuk merekodkan status anda.
                       </p>
                     )}
                   </div>
@@ -1505,164 +1286,254 @@ export default function SyorDetailsPage() {
                   userDeptId={user?.department_id}
                   userJpnId={user?.jpn_id}
                 />
-              </div>
+              </CardBody>
+            </Card>
 
-              {/* Status History */}
-              {syor.status_tracking && syor.status_tracking.length > 0 && (
-                <div className="border-t border-slate-700/30 pt-8">
-                  <div className="flex items-center justify-between mb-6">
-                    <h3 className="text-xl font-semibold text-white">Sejarah Tindakan</h3>
-                    {canDeleteHistory && (
-                      <p className="text-xs text-slate-400">
-                        Klik ikon 🗑️ untuk memadam rekod
-                      </p>
-                    )}
-                  </div>
-                  <div className="space-y-4">
-                    {syor.status_tracking.filter((status) => {
-                      // Admin & peneraju see all entries
-                      if (!user) return false
-                      if (user.role === 'admin' || user.role === 'peneraju_pemeriksaan') return true
-                      // Penyelaras bahagian — only their department's entries
-                      if (user.role === 'penyelaras_bahagian') return status.assigned_department?.id === user.department_id
-                      // Penyelaras JPN/JNN — only their JPN's entries (JNN: all JPNs in zone)
-                      if (user.role === 'penyelaras_jpn' || user.role === 'penyelaras_jnn') {
-                        const ids = (user.role === 'penyelaras_jnn' && jnnZoneJpnIdsRef.current.length > 0) ? jnnZoneJpnIdsRef.current : [user.jpn_id]
-                        return ids.includes(status.assigned_jpn?.id)
-                      }
-                      return true
-                    }).map((status) => (
-                      <div key={status.id} className="flex items-start gap-4 p-4 bg-slate-800/30 rounded-lg border border-slate-700/30">
-                        <div className="flex-shrink-0">
-                          <span 
-                            className={`px-3 py-1 text-xs font-medium rounded-full ${getStatusColor((status.status || 'belum_selesai') as StatusType)}`}
-                          >
-                            {getStatusText((status.status || 'belum_selesai') as StatusType)}
-                          </span>
-                        </div>
-                        <div className="flex-1">
-                          {/* Target label — which Bahagian/JPN this entry belongs to */}
-                          {(status.assigned_department || status.assigned_jpn) && (
-                            <div className="mb-1.5">
-                              {status.assigned_department && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-500/20 text-blue-300 text-xs rounded-full border border-blue-500/30">
-                                  🏢 {status.assigned_department.name} ({status.assigned_department.code})
-                                </span>
-                              )}
-                              {status.assigned_jpn && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-500/20 text-purple-300 text-xs rounded-full border border-purple-500/30">
-                                  🏛️ {status.assigned_jpn.name} ({status.assigned_jpn.state})
-                                </span>
-                              )}
-                            </div>
-                          )}
-                          <RichTextRenderer text={status.comments || ''} className="text-slate-200" />
-                          <p className="text-xs text-slate-400 mt-1">
-                            {formatDate(status.updated_at)} oleh {status.updater?.name}
-                            {(() => {
-                              if (status.updater?.department) {
-                                return ` dari ${status.updater.department.name} (${status.updater.department.code})`
-                              }
-                              if (status.updater?.jpn) {
-                                return ` dari ${status.updater.jpn.name}`
-                              }
-                              if (status.updater?.sector) {
-                                return ` dari ${status.updater.sector}`
-                              }
-                              return ''
-                            })()}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <div className="text-xs text-gray-500">
-                            Wajaran: {status.weight}
+            {/* Status History — timeline */}
+            {syor.status_tracking && syor.status_tracking.length > 0 && (
+              <Card>
+                <CardHeader
+                  title="Sejarah tindakan"
+                  description={`${visibleHistory.length} rekod`}
+                  action={canDeleteHistory ? <span className="text-xs text-ink-muted">Admin/peneraju boleh padam rekod</span> : undefined}
+                />
+                <CardBody>
+                  <ol className="relative space-y-4 border-l border-line pl-6">
+                    {visibleHistory.map((status) => (
+                      <li key={status.id} className="relative">
+                        <span
+                          aria-hidden="true"
+                          className={`absolute -left-[1.875rem] top-1 size-3 rounded-full ring-4 ring-panel ${dotFor(status.status)}`}
+                        />
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <StatusBadge status={statusOf(status.status)} />
+                            {status.assigned_department && (
+                              <EntityChip name={`${status.assigned_department.name} (${status.assigned_department.code})`} type="bahagian" />
+                            )}
+                            {status.assigned_jpn && (
+                              <EntityChip name={`${status.assigned_jpn.name} (${status.assigned_jpn.state})`} type="jpn" />
+                            )}
                           </div>
-                          {canDeleteHistory && (
-                            <button
-                              onClick={() => handleDeleteHistory(status.id)}
-                              disabled={deleting === status.id}
-                              className="text-red-500 hover:text-red-700 transition-colors p-1 hover:bg-red-50 rounded"
-                              title="Padam rekod sejarah"
-                            >
-                              {deleting === status.id ? (
-                                <div className="w-4 h-4 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
-                              ) : (
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                              )}
-                            </button>
-                          )}
+                          <div className="flex items-center gap-2">
+                            <span className="tabular text-xs text-ink-faint">Wajaran {status.weight}</span>
+                            {canDeleteHistory && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-7 text-ink-faint hover:bg-bad-soft hover:text-bad-ink"
+                                onClick={() => handleDeleteHistory(status.id!)}
+                                disabled={deleting === status.id}
+                                title="Padam rekod sejarah"
+                                aria-label="Padam rekod sejarah"
+                              >
+                                {deleting === status.id ? <Spinner /> : <Trash2 aria-hidden="true" />}
+                              </Button>
+                            )}
+                          </div>
                         </div>
-                      </div>
+                        <div className="mt-2 text-[0.875rem] text-ink">
+                          <RichTextRenderer text={status.comments || ''} className="text-ink" />
+                        </div>
+                        <p className="mt-1 text-xs text-ink-muted">
+                          {formatDate(status.updated_at)} oleh <span className="text-ink">{status.updater?.name}</span>
+                          {(() => {
+                            if (status.updater?.department) {
+                              return ` dari ${status.updater.department.name} (${status.updater.department.code})`
+                            }
+                            if (status.updater?.jpn) {
+                              return ` dari ${status.updater.jpn.name}`
+                            }
+                            if (status.updater?.sector) {
+                              return ` dari ${status.updater.sector}`
+                            }
+                            return ''
+                          })()}
+                        </p>
+                      </li>
                     ))}
-                  </div>
-                </div>
-              )}
-            </div>
+                  </ol>
+                </CardBody>
+              </Card>
+            )}
           </div>
+
+          {/* ── Side column ── */}
+          <aside className="space-y-4 lg:sticky lg:top-[4.5rem] lg:self-start">
+            {/* Kemajuan entiti */}
+            {totalEntities > 0 && (
+              <Card>
+                <CardHeader title="Kemajuan" description="Status terkini setiap JPN / Bahagian" />
+                <CardBody>
+                  <div className="flex items-baseline justify-between">
+                    <span className="tabular text-[1.75rem] font-semibold leading-none text-ink">
+                      {Math.round((selesaiCount / totalEntities) * 100)}%
+                    </span>
+                    <span className="tabular text-xs text-ink-muted">{selesaiCount} daripada {totalEntities} selesai</span>
+                  </div>
+                  <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-line" aria-hidden="true">
+                    {(['selesai', 'dalam_tindakan', 'belum_selesai'] as const).map((k) => {
+                      const n = entityLatestList.filter(s => statusOf(s.status) === k).length
+                      return n ? <div key={k} className={dotFor(k)} style={{ width: `${(n / totalEntities) * 100}%` }} /> : null
+                    })}
+                  </div>
+                  <ul className="mt-4 max-h-64 space-y-1.5 overflow-y-auto pr-1">
+                    {entityLatestList.map((st) => (
+                      <li key={st.id} className="flex items-center justify-between gap-2 text-[0.8125rem]">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className={`size-2 shrink-0 rounded-full ${dotFor(st.status)}`} aria-hidden="true" />
+                          <span className="truncate text-ink" title={entityLabel(st)}>
+                            {st.assigned_jpn?.name || st.assigned_department?.name || '-'}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-xs text-ink-muted">
+                          {statusOf(st.status) === 'selesai' ? 'Selesai' : statusOf(st.status) === 'dalam_tindakan' ? 'Dalam tindakan' : 'Belum'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </CardBody>
+              </Card>
+            )}
+
+            {/* Butiran */}
+            <Card>
+              <CardHeader title="Butiran" />
+              <CardBody>
+                <dl className="space-y-4 text-[0.875rem]">
+                  <div>
+                    <dt className="mb-1 text-xs font-medium uppercase tracking-wide text-ink-faint">Bahagian</dt>
+                    <dd className="text-ink">
+                      {editingBasic ? (
+                        <Select name="assigned_to_department" value={formData.assigned_to_department} onChange={handleInputChange} aria-label="Bahagian" className="h-10">
+                          <option value="">Pilih Bahagian</option>
+                          {departments.map((dept) => (
+                            <option key={dept.id} value={dept.id}>{dept.name} ({dept.code})</option>
+                          ))}
+                        </Select>
+                      ) : syor.departments && syor.departments.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {syor.departments.map((dept: any, index: number) => (
+                            <EntityChip key={dept.id || index} name={`${dept.name} (${dept.code})`} />
+                          ))}
+                        </div>
+                      ) : notSet}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="mb-1 text-xs font-medium uppercase tracking-wide text-ink-faint">JPN</dt>
+                    <dd className="text-ink">
+                      {editingBasic ? (
+                        <Select name="assigned_to_jpn" value={formData.assigned_to_jpn} onChange={handleInputChange} aria-label="JPN" className="h-10">
+                          <option value="">Pilih JPN</option>
+                          {jpns.map((jpn) => (
+                            <option key={jpn.id} value={jpn.id}>{jpn.name} ({jpn.state})</option>
+                          ))}
+                        </Select>
+                      ) : syor.jpns && syor.jpns.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {syor.jpns.map((jpn: any, index: number) => (
+                            <EntityChip key={jpn.id || index} name={`${jpn.name} (${jpn.state})`} />
+                          ))}
+                        </div>
+                      ) : notSet}
+                    </dd>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <dt className="mb-1 text-xs font-medium uppercase tracking-wide text-ink-faint">Keutamaan</dt>
+                      <dd>
+                        {editingBasic ? (
+                          <Select name="priority" value={formData.priority} onChange={handleInputChange} aria-label="Keutamaan" className="h-10">
+                            <option value="rendah">Rendah</option>
+                            <option value="sederhana">Sederhana</option>
+                            <option value="tinggi">Tinggi</option>
+                            <option value="kritikal">Kritikal</option>
+                          </Select>
+                        ) : !syor.priority || syor.priority === '-' ? notSet : (
+                          <Badge tone={syor.priority === 'kritikal' ? 'bad' : syor.priority === 'tinggi' ? 'warn' : 'neutral'} dot>
+                            {capitalizeWords(syor.priority)}
+                          </Badge>
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="mb-1 text-xs font-medium uppercase tracking-wide text-ink-faint">Jenis pemeriksaan</dt>
+                      <dd className="text-ink">
+                        {editingBasic ? (
+                          <Select name="pemeriksaan_type" value={formData.pemeriksaan_type} onChange={handleInputChange} aria-label="Jenis pemeriksaan" className="h-10">
+                            <option value="mata_pelajaran">Mata Pelajaran</option>
+                            <option value="keciciran_murid">Keciciran Murid</option>
+                            <option value="infrastruktur">Infrastruktur</option>
+                            <option value="kualiti_guru">Kualiti Guru</option>
+                            <option value="kurikulum">Kurikulum</option>
+                          </Select>
+                        ) : !syor.pemeriksaan_type || syor.pemeriksaan_type === '-' ? notSet : capitalizeWords(syor.pemeriksaan_type.replace('_', ' '))}
+                      </dd>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <dt className="mb-1 text-xs font-medium uppercase tracking-wide text-ink-faint">Tarikh akhir maklum balas</dt>
+                      <dd className="tabular text-ink">
+                        {editingBasic ? (
+                          <input type="date" name="response_deadline" value={formData.response_deadline} onChange={handleInputChange} aria-label="Tarikh akhir maklum balas" className={`${fieldBox} h-10`} />
+                        ) : !syor.response_deadline || syor.response_deadline === '-' ? notSet : formatDate(syor.response_deadline)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="mb-1 text-xs font-medium uppercase tracking-wide text-ink-faint">Jangkaan tarikh akhir tindakan</dt>
+                      <dd className="tabular text-ink">
+                        {editingBasic ? (
+                          <input type="date" name="due_date" value={formData.due_date} onChange={handleInputChange} aria-label="Jangkaan tarikh akhir tindakan" className={`${fieldBox} h-10`} />
+                        ) : !syor.due_date || syor.due_date === '-' ? notSet : formatDate(syor.due_date)}
+                      </dd>
+                    </div>
+                  </div>
+                  <div className="border-t border-line pt-3">
+                    <dt className="mb-1 text-xs font-medium uppercase tracking-wide text-ink-faint">ID rujukan</dt>
+                    <dd className="break-all font-mono text-xs text-ink-muted">{syor.id}</dd>
+                  </div>
+                </dl>
+              </CardBody>
+            </Card>
+          </aside>
         </div>
-      </div>
+      </PageContainer>
 
       {/* Delete Confirmation Modal */}
       {showDeleteConfirm && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-slate-800 border border-slate-700 rounded-xl p-8 max-w-md w-full mx-4 shadow-2xl">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="p-3 bg-red-500/20 rounded-full">
-                <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                </svg>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-labelledby="delete-title">
+          <button type="button" aria-label="Tutup" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => !isDeleting && setShowDeleteConfirm(false)} />
+          <div className="relative w-full max-w-md rounded-2xl border border-line bg-raised p-6 shadow-2xl">
+            <div className="mb-4 flex items-center gap-3">
+              <div className="flex size-10 items-center justify-center rounded-full bg-bad-soft text-bad-ink">
+                <AlertTriangle className="size-5" aria-hidden="true" />
               </div>
-              <h3 className="text-xl font-bold text-white">Padam Syor?</h3>
+              <h3 id="delete-title" className="text-lg font-semibold text-ink">Padam Perakuan Menteri?</h3>
             </div>
-            
-            <div className="mb-6">
-              <p className="text-slate-300 mb-2">
-                Adakah anda pasti untuk memadam Perakuan Menteri ini?
-              </p>
-              <p className="text-sm text-red-400 font-medium">
-                ⚠️ Tindakan ini tidak boleh dibatalkan!
-              </p>
-              <div className="mt-4 p-3 bg-slate-700/50 rounded-lg border border-slate-600">
-                <p className="text-sm text-slate-400">Perakuan Menteri yang akan dipadam:</p>
-                <p className="text-white font-medium mt-1">{syor?.title}</p>
-              </div>
-              <div className="mt-3 text-xs text-slate-400">
-                <p>Data yang akan dipadam:</p>
-                <ul className="list-disc list-inside ml-2 mt-1">
-                  <li>Perakuan Menteri ini</li>
-                  <li>Semua sejarah tindakan</li>
-                  <li>Semua notifikasi berkaitan</li>
-                  <li>Semua dokumen berkaitan</li>
-                </ul>
-              </div>
+            <p className="text-[0.875rem] text-ink-muted">Adakah anda pasti untuk memadam Perakuan Menteri ini?</p>
+            <p className="mt-1 text-[0.8125rem] font-medium text-bad-ink">Tindakan ini tidak boleh dibatalkan.</p>
+            <div className="mt-4 rounded-lg border border-line bg-sunken p-3">
+              <p className="text-xs text-ink-muted">Perakuan Menteri yang akan dipadam:</p>
+              <p className="mt-1 font-medium text-ink">{syor?.title}</p>
             </div>
-
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowDeleteConfirm(false)}
-                disabled={isDeleting}
-                className="flex-1 px-6 py-3 border border-slate-500 text-slate-300 rounded-lg hover:bg-slate-600/30 transition-all font-medium disabled:opacity-50"
-              >
+            <div className="mt-3 text-xs text-ink-muted">
+              <p>Data yang akan dipadam:</p>
+              <ul className="mt-1 ml-2 list-inside list-disc">
+                <li>Perakuan Menteri ini</li>
+                <li>Semua sejarah tindakan</li>
+                <li>Semua notifikasi berkaitan</li>
+                <li>Semua dokumen berkaitan</li>
+              </ul>
+            </div>
+            <div className="mt-6 flex gap-2">
+              <Button variant="secondary" className="flex-1" onClick={() => setShowDeleteConfirm(false)} disabled={isDeleting}>
                 Batal
-              </button>
-              <button
-                onClick={handleDeleteSyor}
-                disabled={isDeleting}
-                className="flex-1 px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-              >
-                {isDeleting ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    Memadam...
-                  </>
-                ) : (
-                  <>
-                    🗑️ Ya, Padam
-                  </>
-                )}
-              </button>
+              </Button>
+              <Button variant="danger" className="flex-1" onClick={handleDeleteSyor} disabled={isDeleting}>
+                {isDeleting ? <><Spinner /> Memadam…</> : <><Trash2 aria-hidden="true" /> Ya, padam</>}
+              </Button>
             </div>
           </div>
         </div>

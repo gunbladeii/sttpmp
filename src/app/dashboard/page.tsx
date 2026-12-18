@@ -8,7 +8,8 @@ import { useAuth } from '@/hooks/useAuthSimple'
 import DashboardHeader from '@/components/DashboardHeader'
 import type { Syor, StatusTracking, DashboardStats } from '@/types'
 import type { StatusType } from '@/types'
-import { Building2, ChevronLeft, ChevronRight, Eye, FileText, Inbox, Megaphone, Search, ShieldCheck, Target, Users, X } from 'lucide-react'
+import { Building2, ChevronRight, FileText, Inbox, Megaphone, Search, Users, X } from 'lucide-react'
+import { EntityChip, Pager, RoleScope, SectionTitle, UrgencyBadge, urgencyEdge } from '@/components/syor/syor-ui'
 import { Badge, StatusBadge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardBody, CardHeader } from '@/components/ui/card'
@@ -124,51 +125,6 @@ function getUniqueAssignedEntities(statusTracking: any[]): { id: string; name: s
 }
 
 // Modal component for showing Perakuan Menteri list by status
-// ── Presentation helpers (UI only; no data logic) ──
-function urgencyEdge(isOverdue: boolean, isOverdueInAction: boolean, isUrgent: boolean, isApproaching: boolean) {
-  if (isOverdue) return 'shadow-[inset_3px_0_0_var(--bad)]'
-  if (isOverdueInAction || isUrgent) return 'shadow-[inset_3px_0_0_var(--warn)]'
-  if (isApproaching) return 'shadow-[inset_3px_0_0_color-mix(in_oklab,var(--warn)_50%,transparent)]'
-  return ''
-}
-
-function UrgencyBadge({ days, isOverdue, isOverdueInAction, isUrgent, isApproaching }: {
-  days: number | null
-  isOverdue: boolean
-  isOverdueInAction: boolean
-  isUrgent: boolean
-  isApproaching: boolean
-}) {
-  if (days === null) return null
-  if (isOverdue) return <Badge tone="bad" dot className="tabular">Tertunggak · {Math.abs(days)} hari lepas</Badge>
-  if (isOverdueInAction) return <Badge tone="warn" dot>Lewat · masih dalam tindakan</Badge>
-  if (isUrgent) return <Badge tone="warn" dot className="tabular">Segera · {days === 0 ? 'hari ini' : `${days} hari lagi`}</Badge>
-  if (isApproaching) return <Badge tone="neutral" className="tabular">{days} hari lagi</Badge>
-  return null
-}
-
-function EntityChip({ name, type, highlight = false }: { name: string; type?: 'jpn' | 'bahagian'; highlight?: boolean }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium ${
-        highlight ? 'bg-accent/20 text-accent ring-1 ring-accent/40' : 'bg-sunken text-ink ring-1 ring-line'
-      }`}
-    >
-      {type && <span className="text-[0.625rem] font-semibold uppercase tracking-wide text-ink-faint">{type === 'jpn' ? 'JPN' : 'BHG'}</span>}
-      {name}
-    </span>
-  )
-}
-
-function SectionTitle({ title, hint }: { title: string; hint?: string }) {
-  return (
-    <div className="mb-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h2 className="text-[0.9375rem] font-semibold text-ink">{title}</h2>
-      {hint && <span className="text-xs text-ink-muted">{hint}</span>}
-    </div>
-  )
-}
-
 const pct = (n: number, total: number) => (total > 0 ? Math.round((n / total) * 100) : 0)
 interface SyorModalProps {
   isOpen: boolean
@@ -956,26 +912,7 @@ export default function Dashboard() {
     ? { total: displayEntityStats.total, selesai: displayEntityStats.selesai, dalam: displayEntityStats.dalam_tindakan, belum: displayEntityStats.belum_selesai, unit: 'tugasan' }
     : { total: displayStats?.total_syor ?? 0, selesai: displayStats?.selesai ?? 0, dalam: displayStats?.dalam_tindakan ?? 0, belum: displayStats?.belum_selesai ?? 0, unit: 'Perakuan Menteri' }
 
-  const scope = (() => {
-    if (user?.role === 'penyelaras_bahagian' && userDetails?.department)
-      return <Badge tone="brand"><Building2 className="size-3" aria-hidden="true" />Bahagian: {userDetails.department.name}</Badge>
-    if (user?.role === 'penyelaras_jpn' && userDetails?.jpn)
-      return <Badge tone="brand"><Building2 className="size-3" aria-hidden="true" />JPN: {userDetails.jpn.name}, {userDetails.jpn.state}</Badge>
-    if (user?.role === 'penyelaras_jnn' && userDetails?.jpn)
-      return (
-        <>
-          <Badge tone="brand"><Building2 className="size-3" aria-hidden="true" />JPN: {userDetails.jpn.name}, {userDetails.jpn.state}</Badge>
-          <Badge tone="neutral"><Eye className="size-3" aria-hidden="true" />Lihat sahaja</Badge>
-        </>
-      )
-    if (user?.role === 'peneraju_pemeriksaan' && userDetails?.sector)
-      return <Badge tone="brand"><Target className="size-3" aria-hidden="true" />Sektor: {userDetails.sector}</Badge>
-    if (user?.role === 'peneraju_pemeriksaan')
-      return <Badge tone="warn" dot>Sektor belum ditetapkan, hubungi admin</Badge>
-    if (user?.role === 'admin') return <Badge tone="brand"><ShieldCheck className="size-3" aria-hidden="true" />Admin · akses penuh</Badge>
-    if (user?.role === 'pemantau') return <Badge tone="neutral"><Eye className="size-3" aria-hidden="true" />Pemantau · lihat semua data</Badge>
-    return null
-  })()
+  const scope = <RoleScope role={user?.role} details={userDetails} />
 
   const isFiltered = Boolean(dashSearchTitle || dashSearchSektor || dashSearchTugasan)
   const RING_R = 52
@@ -1361,39 +1298,7 @@ export default function Dashboard() {
                     </div>
 
                     {/* Pagination */}
-                    {dashTotalPages > 1 && (
-                      <nav className="mt-4 flex flex-wrap items-center justify-center gap-1.5" aria-label="Halaman">
-                        <Button variant="secondary" size="sm" onClick={() => setDashPage(p => Math.max(1, p - 1))} disabled={dashSafePage === 1}>
-                          <ChevronLeft aria-hidden="true" /> Sebelum
-                        </Button>
-                        {Array.from({ length: dashTotalPages }, (_, i) => i + 1)
-                          .filter(p => p === 1 || p === dashTotalPages || Math.abs(p - dashSafePage) <= 1)
-                          .reduce<(number | '...')[]>((acc, p, i, arr) => {
-                            if (i > 0 && (p as number) - (arr[i - 1] as number) > 1) acc.push('...')
-                            acc.push(p)
-                            return acc
-                          }, [])
-                          .map((p, i) =>
-                            p === '...' ? (
-                              <span key={`de-${i}`} className="px-1 text-ink-faint">…</span>
-                            ) : (
-                              <Button
-                                key={p}
-                                size="sm"
-                                variant={dashSafePage === p ? 'primary' : 'ghost'}
-                                aria-current={dashSafePage === p ? 'page' : undefined}
-                                className="tabular min-w-8"
-                                onClick={() => setDashPage(p as number)}
-                              >
-                                {p}
-                              </Button>
-                            )
-                          )}
-                        <Button variant="secondary" size="sm" onClick={() => setDashPage(p => Math.min(dashTotalPages, p + 1))} disabled={dashSafePage === dashTotalPages}>
-                          Seterusnya <ChevronRight aria-hidden="true" />
-                        </Button>
-                      </nav>
-                    )}
+                    <div className="mt-4"><Pager page={dashSafePage} total={dashTotalPages} onChange={setDashPage} /></div>
 
                     {dashFiltered.length === 0 && (
                       <EmptyState

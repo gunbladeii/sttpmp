@@ -104,7 +104,7 @@ export default function DocumentList({ documents, onDocumentDeleted, canDelete, 
 
   if (visibleDocs.length === 0) {
     return (
-      <div className="text-center py-8 text-slate-400">
+      <div className="text-center py-8 text-ink-muted">
         <svg className="w-12 h-12 mx-auto mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
@@ -139,9 +139,9 @@ export default function DocumentList({ documents, onDocumentDeleted, canDelete, 
     });
 
     const groups: Array<{ label: string; color: string; docs: Document[] }> = [];
-    if (generalDocs.length > 0) groups.push({ label: 'Dokumen Am', color: 'text-slate-400 border-slate-600', docs: generalDocs });
-    deptMap.forEach(v => groups.push({ label: v.label, color: 'text-blue-400 border-blue-700/40', docs: v.docs }));
-    jpnMap.forEach(v => groups.push({ label: v.label, color: 'text-purple-400 border-purple-700/40', docs: v.docs }));
+    if (generalDocs.length > 0) groups.push({ label: 'Dokumen Am', color: 'text-ink-muted border-line', docs: generalDocs });
+    deptMap.forEach(v => groups.push({ label: v.label, color: 'text-brand-ink border-line', docs: v.docs }));
+    jpnMap.forEach(v => groups.push({ label: v.label, color: 'text-brand-ink border-line', docs: v.docs }));
 
     return (
       <div className="space-y-6">
@@ -180,16 +180,16 @@ function DocRow({ doc, canDelete, deleting, onDelete, formatFileSize, formatDate
   formatDate: (s: string) => string;
 }) {
   return (
-    <div className="flex items-center justify-between p-4 bg-slate-800/30 rounded-lg border border-slate-700/30">
+    <div className="flex items-center justify-between gap-3 p-3.5 bg-sunken/60 rounded-lg border border-line">
       <div className="flex min-w-0 flex-1 items-center space-x-3">
         <div className="flex-shrink-0">
-          <svg className="w-8 h-8 text-red-400" fill="currentColor" viewBox="0 0 24 24">
+          <svg className="w-8 h-8 text-bad" fill="currentColor" viewBox="0 0 24 24">
             <path d="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z" />
           </svg>
         </div>
         <div className="min-w-0 flex-1">
-          <h4 className="break-all text-sm font-medium text-white">{doc.fileName}</h4>
-          <div className="text-xs text-slate-400 space-y-1">
+          <h4 className="break-all text-sm font-medium text-ink">{doc.fileName}</h4>
+          <div className="text-xs text-ink-muted space-y-1">
             <p>Saiz: {formatFileSize(doc.fileSize)}</p>
             <p>Dimuat naik: {formatDate(doc.uploadedAt)}</p>
             {doc.uploader && <p>Oleh: {doc.uploader.name}</p>}
@@ -202,7 +202,7 @@ function DocRow({ doc, canDelete, deleting, onDelete, formatFileSize, formatDate
           href={doc.googleDriveLink}
           target="_blank"
           rel="noopener noreferrer"
-          className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-500 transition-colors shadow-lg"
+          className="px-3 py-1.5 text-[0.8125rem] font-medium bg-brand text-white rounded-lg hover:bg-brand-hover transition-colors"
         >
           Lihat PDF
         </a>
@@ -211,7 +211,7 @@ function DocRow({ doc, canDelete, deleting, onDelete, formatFileSize, formatDate
           <button
             onClick={() => onDelete(doc.id)}
             disabled={deleting === doc.id}
-            className="px-3 py-1.5 text-sm bg-red-600 text-white rounded-lg hover:bg-red-500 transition-colors disabled:opacity-50 shadow-lg"
+            className="px-3 py-1.5 text-[0.8125rem] font-medium bg-bad-soft text-bad-ink rounded-lg hover:bg-bad hover:text-white transition-colors disabled:opacity-50"
           >
             {deleting === doc.id ? (
               <div className="flex items-center space-x-1">
