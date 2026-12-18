@@ -5,6 +5,7 @@ import { ThemeProvider } from "next-themes";
 import { AuthProvider } from '@/hooks/useAuthSimple'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import UpdateBanner from '@/components/UpdateBanner'
+import StagingBadge from '@/components/StagingBadge'
 
 // MYDS Typography Guidelines
 // Poppins for headings (h1-h6)
@@ -39,6 +40,7 @@ export default function RootLayout({
         className={`${poppins.variable} ${inter.variable} font-sans antialiased`}
       >
         <UpdateBanner />
+        <StagingBadge />
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"
