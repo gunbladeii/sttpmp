@@ -6,6 +6,13 @@ import { useAnnouncementApi, type Announcement } from "@/hooks/useAnnouncementAp
 import { useAuth } from "@/hooks/useAuthSimple";
 import TipTapEditor from '@/components/TipTapEditor';
 import { supabase } from '@/lib/supabase';
+import { Eye, EyeOff, Inbox, Megaphone, Pencil, Plus, Save, Send, Trash2, X } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardBody, CardHeader } from '@/components/ui/card'
+import { Alert, Field, Input, Spinner } from '@/components/ui/field'
+import { EmptyState, PageContainer, PageHeader, Skeleton } from '@/components/ui/page'
+import { Pager } from '@/components/syor/syor-ui'
 
 type BroadcastHistory = {
   id: string
@@ -206,548 +213,345 @@ export default function AdminAnnouncementsPage() {
 
   return (
     <>
-      <div className="max-w-6xl mx-auto py-6 sm:py-8 md:py-10 px-4 sm:px-6">
-        <h2 className="text-2xl sm:text-3xl font-bold mb-6 sm:mb-8 text-white">Pengurusan Hebahan / Pengumuman</h2>
+      <PageContainer className="max-w-5xl">
+        <PageHeader
+          title="Hebahan & pengumuman"
+          description="Pengumuman awam di laman utama, dan pesan terus kepada penyelaras."
+          actions={
+            activeTab === 'announcements' && !showCreateForm && !editId ? (
+              <Button onClick={() => setShowCreateForm(true)}>
+                <Plus aria-hidden="true" /> Pengumuman baharu
+              </Button>
+            ) : undefined
+          }
+        />
 
         {/* Tab Navigation */}
-        <div className="flex gap-2 mb-8 border-b border-slate-600/50 pb-0">
-          <button
-            onClick={() => setActiveTab('announcements')}
-            className={`px-5 py-2.5 rounded-t-lg font-semibold text-sm transition-all ${
-              activeTab === 'announcements'
-                ? 'bg-blue-600 text-white border-b-2 border-blue-400'
-                : 'text-slate-400 hover:text-white hover:bg-slate-700/50'
-            }`}
-          >
-            📢 Pengumuman Awam
-          </button>
-          <button
-            onClick={() => setActiveTab('broadcast')}
-            className={`px-5 py-2.5 rounded-t-lg font-semibold text-sm transition-all ${
-              activeTab === 'broadcast'
-                ? 'bg-amber-600 text-white border-b-2 border-amber-400'
-                : 'text-slate-400 hover:text-white hover:bg-slate-700/50'
-            }`}
-          >
-            📣 Pesan Penyelaras
-          </button>
+        <div className="mb-5 inline-flex rounded-lg border border-line bg-panel p-1" role="tablist" aria-label="Jenis hebahan">
+          {([
+            { key: 'announcements', label: 'Pengumuman awam', Icon: Megaphone },
+            { key: 'broadcast', label: 'Pesan penyelaras', Icon: Send },
+          ] as const).map(({ key, label, Icon }) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === key}
+              onClick={() => setActiveTab(key)}
+              className={`inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors ${
+                activeTab === key ? 'bg-brand text-white' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              <Icon className="size-4" aria-hidden="true" /> {label}
+            </button>
+          ))}
         </div>
 
         {/* ── BROADCAST TAB ── */}
         {activeTab === 'broadcast' && (
-          <div className="space-y-8">
+          <div className="grid gap-4 lg:grid-cols-5">
             {/* Compose form */}
-            <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-6 space-y-5">
-              <h3 className="text-lg font-bold text-amber-300 flex items-center gap-2">
-                📣 Hantar Pesan kepada Penyelaras
-              </h3>
-              <p className="text-sm text-amber-200/70">Mesej ini akan dihantar sebagai notifikasi sistem kepada penyelaras yang dipilih dan akan kelihatan dalam dashboard mereka.</p>
+            <Card className="lg:col-span-3">
+              <CardHeader
+                title="Hantar pesan kepada penyelaras"
+                description="Mesej dihantar sebagai notifikasi sistem dan dipaparkan dalam dashboard penyelaras yang dipilih."
+              />
+              <CardBody>
+                {broadcastError && <Alert tone="bad" className="mb-4">{broadcastError}</Alert>}
+                {broadcastSuccess && <Alert tone="ok" className="mb-4">{broadcastSuccess}</Alert>}
 
-              {broadcastError && <div className="p-3 bg-red-500/20 border border-red-500/40 rounded-lg text-red-300 text-sm">{broadcastError}</div>}
-              {broadcastSuccess && <div className="p-3 bg-green-500/20 border border-green-500/40 rounded-lg text-green-300 text-sm">{broadcastSuccess}</div>}
-
-              <form onSubmit={handleBroadcast} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-white mb-1">Tajuk Mesej</label>
-                  <input
-                    type="text"
-                    value={broadcastForm.title}
-                    onChange={e => setBroadcastForm(p => ({ ...p, title: e.target.value }))}
-                    placeholder="cth: Peringatan: Tarikh Akhir Tindakan 30 April 2026"
-                    className="w-full px-4 py-2.5 bg-slate-800 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:ring-2 focus:ring-amber-500 focus:border-transparent text-sm"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-white mb-1">Kandungan Mesej</label>
-                  <textarea
-                    value={broadcastForm.message}
-                    onChange={e => setBroadcastForm(p => ({ ...p, message: e.target.value }))}
-                    placeholder="Tulis arahan atau peringatan di sini..."
-                    rows={4}
-                    className="w-full px-4 py-2.5 bg-slate-800 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:ring-2 focus:ring-amber-500 focus:border-transparent text-sm resize-none"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-white mb-2">Kumpulan Sasaran</label>
-                  <div className="flex flex-wrap gap-3">
-                    {([
-                      { value: 'penyelaras_bahagian', label: 'Penyelaras Bahagian' },
-                      { value: 'penyelaras_jpn', label: 'Penyelaras JPN' },
-                      { value: 'penyelaras_jnn', label: 'Penyelaras JNN' },
-                    ] as const).map(opt => (
-                      <label key={opt.value} className="flex items-center gap-2 cursor-pointer text-sm text-slate-300">
-                        <input
-                          type="checkbox"
-                          checked={broadcastForm.targetRoles.includes(opt.value)}
-                          onChange={e => {
-                            setBroadcastForm(p => ({
-                              ...p,
-                              targetRoles: e.target.checked
-                                ? [...p.targetRoles, opt.value]
-                                : p.targetRoles.filter(r => r !== opt.value),
-                            }));
-                          }}
-                          className="w-4 h-4 rounded border-slate-500 text-amber-500 focus:ring-amber-500"
-                        />
-                        {opt.label}
-                      </label>
-                    ))}
+                <form onSubmit={handleBroadcast} className="space-y-4">
+                  <Field label="Tajuk mesej" htmlFor="bc-title">
+                    <Input
+                      id="bc-title"
+                      type="text"
+                      value={broadcastForm.title}
+                      onChange={e => setBroadcastForm(p => ({ ...p, title: e.target.value }))}
+                      placeholder="cth: Peringatan: Tarikh akhir tindakan 30 April 2026"
+                      required
+                    />
+                  </Field>
+                  <Field label="Kandungan mesej" htmlFor="bc-message">
+                    <textarea
+                      id="bc-message"
+                      value={broadcastForm.message}
+                      onChange={e => setBroadcastForm(p => ({ ...p, message: e.target.value }))}
+                      placeholder="Tulis arahan atau peringatan di sini…"
+                      rows={5}
+                      className="w-full resize-none rounded-lg border border-line-strong bg-sunken px-3 py-2.5 text-[0.9375rem] text-ink outline-none placeholder:text-ink-faint focus:border-brand focus:ring-[3px] focus:ring-brand-soft"
+                      required
+                    />
+                  </Field>
+                  <fieldset>
+                    <legend className="mb-2 text-[0.8125rem] font-medium text-ink">Kumpulan sasaran</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {([
+                        { value: 'penyelaras_bahagian', label: 'Penyelaras Bahagian' },
+                        { value: 'penyelaras_jpn', label: 'Penyelaras JPN' },
+                        { value: 'penyelaras_jnn', label: 'Penyelaras JNN' },
+                      ] as const).map(opt => {
+                        const on = broadcastForm.targetRoles.includes(opt.value)
+                        return (
+                          <label
+                            key={opt.value}
+                            className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[0.8125rem] font-medium transition-colors ${
+                              on ? 'border-brand/50 bg-brand-soft text-brand-ink' : 'border-line text-ink-muted hover:border-line-strong hover:text-ink'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={on}
+                              onChange={e => {
+                                setBroadcastForm(p => ({
+                                  ...p,
+                                  targetRoles: e.target.checked
+                                    ? [...p.targetRoles, opt.value]
+                                    : p.targetRoles.filter(r => r !== opt.value),
+                                }));
+                              }}
+                              className="size-3.5 accent-[var(--brand)]"
+                            />
+                            {opt.label}
+                          </label>
+                        )
+                      })}
+                    </div>
+                  </fieldset>
+                  <div className="flex justify-end border-t border-line pt-4">
+                    <Button type="submit" disabled={broadcastLoading}>
+                      {broadcastLoading ? <><Spinner /> Menghantar…</> : <><Send aria-hidden="true" /> Hantar pesan</>}
+                    </Button>
                   </div>
-                </div>
-                <button
-                  type="submit"
-                  disabled={broadcastLoading}
-                  className="px-6 py-2.5 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 disabled:opacity-50 text-white rounded-lg font-semibold text-sm transition-all flex items-center gap-2"
-                >
-                  {broadcastLoading ? (
-                    <><span className="animate-spin">⏳</span> Menghantar...</>
-                  ) : (
-                    <><span>📤</span> Hantar Pesan</>
-                  )}
-                </button>
-              </form>
-            </div>
+                </form>
+              </CardBody>
+            </Card>
 
             {/* History */}
-            <div>
-              <h3 className="text-lg font-semibold text-white mb-4">Sejarah Pesan Dihantar</h3>
-              {broadcastHistoryLoading ? (
-                <div className="text-slate-400 text-sm py-4">Memuatkan...</div>
-              ) : broadcastHistory.length === 0 ? (
-                <div className="text-slate-500 text-sm py-4">Tiada pesan dihantar lagi.</div>
-              ) : (
-                <div className="space-y-3">
-                  {broadcastHistory.map(item => (
-                    <div key={item.id} className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4 flex items-start justify-between gap-4">
-                      <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-white text-sm truncate">{item.title}</p>
-                        <p className="text-slate-400 text-sm mt-1 line-clamp-2">{item.message}</p>
-                        <p className="text-slate-500 text-xs mt-2">
-                          {new Date(item.created_at).toLocaleString('ms-MY', { dateStyle: 'medium', timeStyle: 'short' })}
-                        </p>
+            <Card className="lg:col-span-2">
+              <CardHeader title="Sejarah pesan" description={`${broadcastHistory.length} pesan dihantar`} />
+              <CardBody>
+                {broadcastHistoryLoading ? (
+                  <div className="space-y-2">{[0, 1, 2].map(i => <Skeleton key={i} className="h-16 rounded-lg" />)}</div>
+                ) : broadcastHistory.length === 0 ? (
+                  <p className="text-[0.8125rem] text-ink-muted">Tiada pesan dihantar lagi.</p>
+                ) : (
+                  <div className="max-h-[32rem] space-y-2 overflow-y-auto pr-1">
+                    {broadcastHistory.map(item => (
+                      <div key={item.id} className="group flex items-start justify-between gap-3 rounded-lg border border-line bg-sunken/60 p-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[0.8125rem] font-semibold text-ink">{item.title}</p>
+                          <p className="mt-0.5 line-clamp-2 text-xs text-ink-muted">{item.message}</p>
+                          <p className="mt-1.5 text-xs text-ink-faint">
+                            {new Date(item.created_at).toLocaleString('ms-MY', { dateStyle: 'medium', timeStyle: 'short' })}
+                          </p>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-7 text-ink-faint hover:bg-bad-soft hover:text-bad-ink"
+                          onClick={() => handleDeleteBroadcast(item)}
+                          title="Padam pesan ini"
+                          aria-label="Padam pesan ini"
+                        >
+                          <Trash2 aria-hidden="true" />
+                        </Button>
                       </div>
-                      <button
-                        onClick={() => handleDeleteBroadcast(item)}
-                        className="flex-shrink-0 text-slate-500 hover:text-red-400 transition-colors p-1"
-                        title="Padam pesan ini"
-                      >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                    ))}
+                  </div>
+                )}
+              </CardBody>
+            </Card>
           </div>
         )}
 
         {/* ── ANNOUNCEMENTS TAB ── */}
         {activeTab === 'announcements' && (
-          <div>
-        {error && <div className="mb-4 p-4 bg-red-100 border border-red-400 text-red-700 rounded-lg">{error}</div>}
-        
-        {/* Create Button */}
-        {!showCreateForm && !editId && (
-          <div className="mb-8">
-            <button
-              onClick={() => setShowCreateForm(true)}
-              className="px-4 sm:px-6 md:px-8 py-3 sm:py-4 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white rounded-xl font-semibold transition-all shadow-lg hover:shadow-xl flex items-center gap-2 sm:gap-3 text-base sm:text-lg"
-            >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
-              Cipta Pengumuman Baharu
-            </button>
-          </div>
-        )}
+          <div className="space-y-4">
+            {error && <Alert tone="bad">{error}</Alert>}
 
-        {/* Create Form */}
-        {showCreateForm && (
-          <form onSubmit={handleSubmit} className="mb-8 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-6 space-y-5 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                ✨ Cipta Pengumuman Baharu
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowCreateForm(false);
-                  setForm({ title: "", description: "", image_url: "" });
-                }}
-                className="text-white hover:text-red-400 transition-colors"
-              >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium mb-2 text-white">Tajuk Pengumuman</label>
-              <input
-                type="text"
-                placeholder="Masukkan tajuk pengumuman..."
-                className="w-full p-3 rounded-lg border border-gray-300 bg-white text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                value={form.title}
-                onChange={e => setForm({ ...form, title: e.target.value })}
-                required
-              />
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium mb-2 text-white">Deskripsi</label>
-              <TipTapEditor value={form.description} onChange={val => setForm({ ...form, description: val })} />
-            </div>
-            
-            <div className="flex gap-3">
-              <button 
-                type="submit" 
-                className="flex-1 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition-colors shadow-lg disabled:bg-gray-400 disabled:cursor-not-allowed" 
-                disabled={loading}
-              >
-                {loading ? "⏳ Menyimpan..." : "➕ Tambah Hebahan"}
-              </button>
-              <button 
-                type="button" 
-                className="px-6 py-3 bg-gray-500 hover:bg-gray-600 text-white rounded-lg font-semibold transition-colors shadow-lg" 
-                onClick={() => {
-                  setShowCreateForm(false);
-                  setForm({ title: "", description: "", image_url: "" });
-                }}
-              >
-                ❌ Batal
-              </button>
-            </div>
-          </form>
-        )}
-
-        {/* Edit form */}
-        {editId && (
-          <form onSubmit={handleEditSubmit} className="mb-8 bg-gradient-to-br from-slate-50 to-blue-50 border-2 border-blue-200 rounded-xl p-6 space-y-5 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-xl font-bold text-gray-800 flex items-center gap-2">
-                ✏️ Edit Pengumuman
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditId(null)}
-                className="text-gray-600 hover:text-red-600 transition-colors"
-              >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium mb-2 text-gray-700">Tajuk Pengumuman</label>
-              <input
-                type="text"
-                placeholder="Masukkan tajuk pengumuman..."
-                className="w-full p-3 rounded-lg border border-gray-300 bg-white text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                value={editForm.title}
-                onChange={e => setEditForm({ ...editForm, title: e.target.value })}
-                required
-              />
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium mb-2 text-gray-700">Deskripsi</label>
-              <TipTapEditor value={editForm.description} onChange={val => setEditForm({ ...editForm, description: val })} />
-            </div>
-            
-            <div className="flex gap-3">
-              <button 
-                type="submit" 
-                className="flex-1 px-6 py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg font-semibold transition-colors shadow-lg disabled:bg-gray-400 disabled:cursor-not-allowed" 
-                disabled={loading}
-              >
-                ✅ Simpan Perubahan
-              </button>
-              <button 
-                type="button" 
-                className="px-6 py-3 bg-gray-500 hover:bg-gray-600 text-white rounded-lg font-semibold transition-colors shadow-lg" 
-                onClick={() => setEditId(null)}
-              >
-                ❌ Batal
-              </button>
-            </div>
-          </form>
-        )}
-
-        {/* List announcements */}
-        <div className="space-y-6">
-          <h3 className="text-2xl font-bold text-white mb-4 flex items-center gap-2">
-            📋 Senarai Pengumuman
-          </h3>
-          
-          {announcements.length === 0 ? (
-            <div className="bg-white/10 backdrop-blur-md border border-white/20 p-8 rounded-xl text-white text-center font-semibold shadow-lg">
-              📭 Tiada pengumuman terkini.
-            </div>
-          ) : (
-            <>
-              <div className="space-y-4">
-                {paginatedAnnouncements.map(a => {
-                  const imageUrl = a.image_url || extractFirstImage(a.description || '');
-                  const contentWithoutImages = removeImages(a.description || '');
-                  const previewText = truncateText(contentWithoutImages, 120);
-                  const needsTruncation = stripHtml(contentWithoutImages).length > 120;
-                  
-                  // Debug: Log image URL extraction
-                  if (imageUrl) {
-                    console.log('📸 Admin announcement image URL:', { title: a.title, imageUrl });
+            {/* Create Form */}
+            {showCreateForm && (
+              <Card>
+                <CardHeader
+                  title="Pengumuman baharu"
+                  action={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Tutup"
+                      onClick={() => {
+                        setShowCreateForm(false);
+                        setForm({ title: "", description: "", image_url: "" });
+                      }}
+                    >
+                      <X aria-hidden="true" />
+                    </Button>
                   }
-                  
-                  return (
-                    <div key={a.id} className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden h-48">
-                      <div className="flex gap-4 h-full p-4">
+                />
+                <CardBody>
+                  <form onSubmit={handleSubmit} className="space-y-4">
+                    <Field label="Tajuk pengumuman" htmlFor="ann-title">
+                      <Input id="ann-title" type="text" placeholder="Masukkan tajuk pengumuman…" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} required />
+                    </Field>
+                    <div>
+                      <p className="mb-1.5 text-[0.8125rem] font-medium text-ink">Deskripsi</p>
+                      <TipTapEditor value={form.description} onChange={val => setForm({ ...form, description: val })} />
+                    </div>
+                    <div className="flex justify-end gap-2 border-t border-line pt-4">
+                      <Button
+                        variant="secondary"
+                        onClick={() => {
+                          setShowCreateForm(false);
+                          setForm({ title: "", description: "", image_url: "" });
+                        }}
+                      >
+                        Batal
+                      </Button>
+                      <Button type="submit" disabled={loading}>
+                        {loading ? <><Spinner /> Menyimpan…</> : <><Plus aria-hidden="true" /> Tambah hebahan</>}
+                      </Button>
+                    </div>
+                  </form>
+                </CardBody>
+              </Card>
+            )}
+
+            {/* Edit form */}
+            {editId && (
+              <Card className="border-brand/40">
+                <CardHeader
+                  title="Edit pengumuman"
+                  action={<Button variant="ghost" size="icon" aria-label="Tutup" onClick={() => setEditId(null)}><X aria-hidden="true" /></Button>}
+                />
+                <CardBody>
+                  <form onSubmit={handleEditSubmit} className="space-y-4">
+                    <Field label="Tajuk pengumuman" htmlFor="ann-edit-title">
+                      <Input id="ann-edit-title" type="text" placeholder="Masukkan tajuk pengumuman…" value={editForm.title} onChange={e => setEditForm({ ...editForm, title: e.target.value })} required />
+                    </Field>
+                    <div>
+                      <p className="mb-1.5 text-[0.8125rem] font-medium text-ink">Deskripsi</p>
+                      <TipTapEditor value={editForm.description} onChange={val => setEditForm({ ...editForm, description: val })} />
+                    </div>
+                    <div className="flex justify-end gap-2 border-t border-line pt-4">
+                      <Button variant="secondary" onClick={() => setEditId(null)}>Batal</Button>
+                      <Button type="submit" disabled={loading}><Save aria-hidden="true" /> Simpan perubahan</Button>
+                    </div>
+                  </form>
+                </CardBody>
+              </Card>
+            )}
+
+            {/* List announcements */}
+            <SectionHeading count={announcements.length} />
+
+            {announcements.length === 0 ? (
+              <EmptyState icon={<Inbox />} title="Tiada pengumuman terkini." />
+            ) : (
+              <>
+                <div className="space-y-2.5">
+                  {paginatedAnnouncements.map(a => {
+                    const imageUrl = a.image_url || extractFirstImage(a.description || '');
+                    const contentWithoutImages = removeImages(a.description || '');
+                    const previewText = truncateText(contentWithoutImages, 160);
+
+                    return (
+                      <div key={a.id} className="flex gap-4 rounded-xl border border-line bg-panel p-4 transition-colors hover:border-line-strong">
                         {/* Image Section - Fixed size */}
                         {imageUrl && (
-                          <div className="w-36 h-full relative flex-shrink-0 rounded-lg overflow-hidden bg-gray-100">
+                          <div className="relative hidden h-24 w-32 shrink-0 overflow-hidden rounded-lg bg-sunken sm:block">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={imageUrl}
-                              alt={a.title}
-                              className="w-full h-full object-cover"
+                              alt=""
+                              className="h-full w-full object-cover"
                               onError={(e) => {
-                                console.error('❌ Image failed to load:', imageUrl);
                                 e.currentTarget.style.display = 'none';
                               }}
-                              onLoad={() => console.log('✅ Image loaded:', imageUrl)}
                               crossOrigin="anonymous"
                             />
                           </div>
                         )}
-                        
+
                         {/* Content Section */}
-                        <div className="flex-1 flex flex-col min-h-0">
-                          <div className="flex items-start justify-between gap-4 mb-2">
-                            <h4 className="font-bold text-lg text-gray-900 line-clamp-2 flex-1">{a.title}</h4>
-                            <span className={`px-3 py-1 rounded-full font-medium text-xs whitespace-nowrap ${
-                              a.published 
-                                ? 'bg-green-100 text-green-700 border border-green-300' 
-                                : 'bg-gray-100 text-gray-700 border border-gray-300'
-                            }`}>
-                              {a.published ? '✅ Published' : '⏳ Draft'}
-                            </span>
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <div className="flex items-start justify-between gap-3">
+                            <button type="button" onClick={() => setSelectedAnnouncement(a)} className="text-left">
+                              <h3 className="line-clamp-2 font-semibold text-ink hover:text-brand-ink">{a.title}</h3>
+                            </button>
+                            <Badge tone={a.published ? 'ok' : 'neutral'} dot>{a.published ? 'Diterbitkan' : 'Draf'}</Badge>
                           </div>
-                          
-                          <div className="text-gray-700 text-sm leading-relaxed mb-2 flex-1 overflow-hidden">
-                            <p className="line-clamp-2">{previewText}</p>
-                            {needsTruncation && (
-                              <button
-                                onClick={() => setSelectedAnnouncement(a)}
-                                className="text-blue-600 hover:text-blue-800 font-semibold text-sm mt-2 inline-flex items-center gap-1 hover:gap-2 transition-all"
-                              >
-                                Lihat Selanjutnya
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                </svg>
-                              </button>
-                            )}
-                          </div>
-                          
+                          {previewText && <p className="mt-1 line-clamp-2 text-[0.8125rem] text-ink-muted">{previewText}</p>}
+
                           {/* Action Buttons */}
-                          <div className="flex flex-wrap gap-1.5 pt-2 border-t border-gray-200 mt-auto">
-                            <button 
-                              className="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white text-xs rounded-lg font-medium transition-colors shadow-sm flex items-center gap-1" 
-                              onClick={() => startEdit(a)}
-                            >
-                              ✏️ Edit
-                            </button>
-                            <button 
-                              className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white text-xs rounded-lg font-medium transition-colors shadow-sm flex items-center gap-1" 
-                              onClick={() => handleDelete(a.id)}
-                            >
-                              🗑️ Padam
-                            </button>
-                            <button 
-                              className={`px-2.5 py-1 text-xs rounded-lg font-medium transition-colors shadow-sm flex items-center gap-1 ${
-                                a.published 
-                                  ? 'bg-gray-500 hover:bg-gray-600 text-white' 
-                                  : 'bg-green-600 hover:bg-green-700 text-white'
-                              }`} 
-                              onClick={() => handlePublish(a.id, !a.published)}
-                            >
-                              {a.published ? '👁️ Unpublish' : '📢 Publish'}
-                            </button>
-                            <span className="text-xs text-gray-500 ml-auto self-center">
-                              📅 {new Date(a.created_at).toLocaleDateString('ms-MY', { 
-                                day: '2-digit', 
-                                month: 'short', 
-                                year: 'numeric'
-                              })}
+                          <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3">
+                            <Button size="sm" variant="secondary" onClick={() => startEdit(a)}>
+                              <Pencil aria-hidden="true" /> Edit
+                            </Button>
+                            <Button size="sm" variant={a.published ? 'secondary' : 'primary'} onClick={() => handlePublish(a.id, !a.published)}>
+                              {a.published ? <><EyeOff aria-hidden="true" /> Nyahterbit</> : <><Eye aria-hidden="true" /> Terbitkan</>}
+                            </Button>
+                            <Button size="sm" variant="ghost" className="text-ink-muted hover:bg-bad-soft hover:text-bad-ink" onClick={() => handleDelete(a.id)}>
+                              <Trash2 aria-hidden="true" /> Padam
+                            </Button>
+                            <span className="tabular ml-auto text-xs text-ink-faint">
+                              {new Date(a.created_at).toLocaleDateString('ms-MY', { day: '2-digit', month: 'short', year: 'numeric' })}
                             </span>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-2 mt-6 pt-4">
-                  <button
-                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                    disabled={currentPage === 1}
-                    className="px-4 py-2 rounded-lg bg-white/20 text-white hover:bg-white/30 disabled:opacity-50 disabled:cursor-not-allowed transition-all border border-white/20"
-                  >
-                    ← Sebelum
-                  </button>
-                  
-                  <div className="flex gap-1">
-                    {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
-                      <button
-                        key={page}
-                        onClick={() => setCurrentPage(page)}
-                        className={`w-10 h-10 rounded-lg transition-all font-semibold ${
-                          currentPage === page 
-                            ? 'bg-blue-500 text-white shadow-lg' 
-                            : 'bg-white/20 text-white hover:bg-white/30 border border-white/20'
-                        }`}
-                      >
-                        {page}
-                      </button>
-                    ))}
-                  </div>
-
-                  <button
-                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                    disabled={currentPage === totalPages}
-                    className="px-4 py-2 rounded-lg bg-white/20 text-white hover:bg-white/30 disabled:opacity-50 disabled:cursor-not-allowed transition-all border border-white/20"
-                  >
-                    Seterusnya →
-                  </button>
+                    );
+                  })}
                 </div>
-              )}
-            </>
-          )}
-        </div>
+
+                {/* Pagination */}
+                <div className="pt-2">
+                  <Pager page={currentPage} total={totalPages} onChange={setCurrentPage} spread={2} />
+                </div>
+              </>
+            )}
           </div>
         )}
-      </div>
+      </PageContainer>
 
       {/* Modal for Full Content */}
       {selectedAnnouncement && (
-        <div 
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-          onClick={() => setSelectedAnnouncement(null)}
-        >
-          <div 
-            className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="sticky top-0 bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-4 flex items-center justify-between border-b border-blue-800">
-              <h2 className="text-2xl font-bold pr-8">{selectedAnnouncement.title}</h2>
-              <button
-                onClick={() => setSelectedAnnouncement(null)}
-                className="text-white hover:bg-white/20 rounded-full p-2 transition-all flex-shrink-0"
-              >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-6 overflow-y-auto max-h-[calc(90vh-180px)]">
-              {/* Image if exists - MINIMAL SIZE */}
-              {selectedAnnouncement.image_url && (
-                <div className="mb-3 rounded-lg overflow-hidden flex justify-center bg-gray-50">
-                  <img
-                    src={selectedAnnouncement.image_url}
-                    alt={selectedAnnouncement.title}
-                    style={{ maxWidth: '200px', maxHeight: '80px', objectFit: 'contain' }}
-                    className="rounded-lg"
-                  />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ann-modal-title">
+          <button type="button" aria-label="Tutup" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedAnnouncement(null)} />
+          <div className="relative flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-line bg-raised shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                  {new Date(selectedAnnouncement.created_at).toLocaleDateString('ms-MY', { day: '2-digit', month: 'long', year: 'numeric' })}
+                  <Badge tone={selectedAnnouncement.published ? 'ok' : 'neutral'} dot>{selectedAnnouncement.published ? 'Diterbitkan' : 'Draf'}</Badge>
                 </div>
-              )}
-
-              {/* Full Content */}
-              <div 
-                className="prose prose-lg max-w-none"
-                dangerouslySetInnerHTML={{ __html: selectedAnnouncement.description || '' }}
-              />
-            </div>
-
-            {/* Modal Footer */}
-            <div className="sticky bottom-0 bg-gray-50 px-6 py-4 border-t border-gray-200 flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <span className="text-sm text-gray-600 flex items-center gap-2">
-                  <span className="text-lg">📅</span>
-                  {new Date(selectedAnnouncement.created_at).toLocaleDateString('ms-MY', { 
-                    day: '2-digit', 
-                    month: 'long', 
-                    year: 'numeric' 
-                  })}
-                </span>
-                <span className={`px-3 py-1 rounded-full font-medium text-xs ${
-                  selectedAnnouncement.published 
-                    ? 'bg-green-100 text-green-700' 
-                    : 'bg-gray-100 text-gray-700'
-                }`}>
-                  {selectedAnnouncement.published ? '✅ Published' : '⏳ Draft'}
-                </span>
+                <h2 id="ann-modal-title" className="mt-1 text-lg font-semibold text-ink">{selectedAnnouncement.title}</h2>
               </div>
-              <button
-                onClick={() => setSelectedAnnouncement(null)}
-                className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition-all"
-              >
-                Tutup
-              </button>
+              <Button variant="ghost" size="icon" aria-label="Tutup" onClick={() => setSelectedAnnouncement(null)}>
+                <X aria-hidden="true" />
+              </Button>
+            </div>
+            <div className="overflow-y-auto px-6 py-5">
+              {selectedAnnouncement.image_url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={selectedAnnouncement.image_url} alt="" className="mb-4 max-h-64 w-full rounded-lg object-contain" />
+              )}
+              <div className="rich-text-content text-[0.9375rem]" dangerouslySetInnerHTML={{ __html: selectedAnnouncement.description || '' }} />
+            </div>
+            <div className="flex justify-end border-t border-line px-6 py-3">
+              <Button variant="secondary" onClick={() => setSelectedAnnouncement(null)}>Tutup</Button>
             </div>
           </div>
         </div>
       )}
-
-      <style jsx global>{`
-        .line-clamp-2 {
-          display: -webkit-box;
-          -webkit-line-clamp: 2;
-          -webkit-box-orient: vertical;
-          overflow: hidden;
-        }
-        .line-clamp-3 {
-          display: -webkit-box;
-          -webkit-line-clamp: 3;
-          -webkit-box-orient: vertical;
-          overflow: hidden;
-        }
-        .prose img {
-          max-width: 100% !important;
-          max-height: 200px !important;
-          height: auto !important;
-          border-radius: 8px;
-          margin: 0.5em auto;
-          display: block;
-          object-fit: contain;
-        }
-        .prose {
-          color: #1f2937 !important;
-        }
-        .prose p {
-          color: #374151 !important;
-        }
-        .prose strong {
-          color: #111827 !important;
-        }
-        .prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6 {
-          color: #111827 !important;
-        }
-        .prose ul, .prose ol {
-          color: #374151 !important;
-        }
-        .prose li {
-          color: #374151 !important;
-        }
-      `}</style>
     </>
   );
+}
+
+function SectionHeading({ count }: { count: number }) {
+  return (
+    <div className="flex items-baseline gap-2 pt-1">
+      <h2 className="text-[0.9375rem] font-semibold text-ink">Senarai pengumuman</h2>
+      <span className="tabular text-xs text-ink-muted">{count} jumlah</span>
+    </div>
+  )
 }

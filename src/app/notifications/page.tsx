@@ -5,6 +5,9 @@ import { useRouter } from 'next/navigation'
 import DashboardHeader from '@/components/DashboardHeader'
 import { useNotifications } from '@/hooks/useNotifications'
 import type { Notification } from '@/hooks/useNotifications'
+import { Bell, BellOff, CheckCheck, CircleCheck, Clock, FilePlus2, Info, MessageSquare } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { EmptyState, PageContainer, PageHeader, Skeleton } from '@/components/ui/page'
 
 export default function NotificationsPage() {
   const router = useRouter()
@@ -25,49 +28,19 @@ export default function NotificationsPage() {
   }
 
   const getNotificationIcon = (type: string) => {
-    switch (type) {
-      case 'new_syor':
-        return (
-          <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-            </svg>
-          </div>
-        )
-      case 'status_update':
-        return (
-          <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </div>
-        )
-      case 'deadline':
-      case 'overdue':
-        return (
-          <div className={`w-10 h-10 rounded-full ${type === 'overdue' ? 'bg-red-500/20' : 'bg-orange-500/20'} flex items-center justify-center flex-shrink-0`}>
-            <svg className={`w-5 h-5 ${type === 'overdue' ? 'text-red-400' : 'text-orange-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </div>
-        )
-      case 'system':
-        return (
-          <div className="w-10 h-10 rounded-full bg-indigo-500/20 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </div>
-        )
-      default:
-        return (
-          <div className="w-10 h-10 rounded-full bg-yellow-500/20 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
-            </svg>
-          </div>
-        )
+    const map: Record<string, { Icon: typeof Bell; box: string }> = {
+      new_syor: { Icon: FilePlus2, box: 'bg-brand-soft text-brand-ink' },
+      status_update: { Icon: CircleCheck, box: 'bg-ok-soft text-ok-ink' },
+      deadline: { Icon: Clock, box: 'bg-warn-soft text-warn-ink' },
+      overdue: { Icon: Clock, box: 'bg-bad-soft text-bad-ink' },
+      system: { Icon: Info, box: 'bg-brand-soft text-brand-ink' },
     }
+    const { Icon, box } = map[type] ?? { Icon: MessageSquare, box: 'bg-warn-soft text-warn-ink' }
+    return (
+      <div className={`flex size-9 shrink-0 items-center justify-center rounded-full ${box}`}>
+        <Icon className="size-[18px]" aria-hidden="true" />
+      </div>
+    )
   }
 
   const handleNotificationClick = async (notification: Notification) => {
@@ -80,140 +53,101 @@ export default function NotificationsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+    <div className="min-h-screen overflow-x-clip">
       <DashboardHeader />
 
-      <main className="max-w-3xl mx-auto px-4 py-8">
-        {/* Page header */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => router.back()}
-              className="p-2 text-slate-400 hover:text-white hover:bg-slate-700/50 rounded-lg transition-colors"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-              </svg>
-            </button>
-            <div>
-              <h1 className="text-xl font-bold text-white">Semua Notifikasi</h1>
-              {unreadCount > 0 && (
-                <p className="text-sm text-slate-400">{unreadCount} belum dibaca</p>
-              )}
-            </div>
-          </div>
-
-          {unreadCount > 0 && (
-            <button
-              onClick={() => markAllAsRead()}
-              className="text-sm text-blue-400 hover:text-blue-300 transition-colors px-3 py-1.5 rounded-lg hover:bg-blue-500/10"
-            >
-              Tandakan semua dibaca
-            </button>
-          )}
-        </div>
+      <PageContainer className="max-w-3xl">
+        <PageHeader
+          title="Notifikasi"
+          description={unreadCount > 0 ? `${unreadCount} belum dibaca` : 'Semua notifikasi telah dibaca'}
+          actions={
+            unreadCount > 0 ? (
+              <Button variant="secondary" size="sm" onClick={() => markAllAsRead()}>
+                <CheckCheck aria-hidden="true" /> Tandakan semua dibaca
+              </Button>
+            ) : undefined
+          }
+        />
 
         {/* Filter tabs */}
-        <div className="flex gap-2 mb-6">
-          <button
-            onClick={() => setFilter('all')}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-              filter === 'all'
-                ? 'bg-blue-600 text-white'
-                : 'text-slate-400 hover:text-white hover:bg-slate-700/50'
-            }`}
-          >
-            Semua ({notifications.length})
-          </button>
-          <button
-            onClick={() => setFilter('unread')}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-              filter === 'unread'
-                ? 'bg-blue-600 text-white'
-                : 'text-slate-400 hover:text-white hover:bg-slate-700/50'
-            }`}
-          >
-            Belum dibaca ({unreadCount})
-          </button>
+        <div className="mb-4 inline-flex rounded-lg border border-line bg-panel p-1" role="tablist" aria-label="Tapis notifikasi">
+          {([
+            { key: 'all', label: `Semua (${notifications.length})` },
+            { key: 'unread', label: `Belum dibaca (${unreadCount})` },
+          ] as const).map(t => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={filter === t.key}
+              onClick={() => setFilter(t.key)}
+              className={`tabular rounded-md px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors ${
+                filter === t.key ? 'bg-brand text-white' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
 
         {/* Notifications list */}
-        <div className="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
-          {loading ? (
-            <div className="py-16 text-center">
-              <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-              <p className="text-slate-400 text-sm">Memuatkan notifikasi...</p>
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="py-16 text-center">
-              <svg className="w-16 h-16 text-slate-600 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-              </svg>
-              <p className="text-slate-400 text-sm">
-                {filter === 'unread' ? 'Tiada notifikasi yang belum dibaca' : 'Tiada notifikasi'}
-              </p>
-            </div>
-          ) : (
-            <div className="divide-y divide-slate-700">
-              {filtered.map((notification) => (
-                <div
-                  key={notification.id}
-                  className={`p-4 hover:bg-slate-700/50 transition-colors ${
-                    !notification.read ? 'bg-slate-700/30' : ''
-                  } ${notification.syor_id ? 'cursor-pointer' : ''}`}
-                  onClick={() => handleNotificationClick(notification)}
-                >
-                  <div className="flex gap-3">
-                    {getNotificationIcon(notification.notification_type)}
+        {loading ? (
+          <div className="space-y-2">
+            {[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-20 rounded-xl" />)}
+          </div>
+        ) : filtered.length === 0 ? (
+          <EmptyState icon={<BellOff />} title={filter === 'unread' ? 'Tiada notifikasi yang belum dibaca' : 'Tiada notifikasi'} />
+        ) : (
+          <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-panel">
+            {filtered.map((notification) => (
+              <div
+                key={notification.id}
+                className={`group flex gap-3 p-4 transition-colors hover:bg-sunken ${
+                  !notification.read ? 'bg-brand-soft/30 shadow-[inset_3px_0_0_var(--brand)]' : ''
+                } ${notification.syor_id ? 'cursor-pointer' : ''}`}
+                onClick={() => handleNotificationClick(notification)}
+              >
+                {getNotificationIcon(notification.notification_type)}
 
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between gap-2 mb-1">
-                        <h4 className={`text-sm font-medium ${!notification.read ? 'text-white' : 'text-slate-300'}`}>
-                          {notification.title}
-                        </h4>
-                        {!notification.read && (
-                          <span className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0 mt-1.5" />
-                        )}
-                      </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 className={`text-[0.875rem] ${!notification.read ? 'font-semibold text-ink' : 'font-medium text-ink'}`}>
+                      {notification.title}
+                    </h2>
+                    <span className="shrink-0 text-xs text-ink-faint">{getTimeAgo(notification.created_at)}</span>
+                  </div>
+                  <p className="mt-0.5 text-[0.8125rem] text-ink-muted">{notification.message}</p>
 
-                      <p className="text-sm text-slate-400 mb-2">
-                        {notification.message}
-                      </p>
-
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs text-slate-500">{getTimeAgo(notification.created_at)}</span>
-
-                        <div className="flex items-center gap-3">
-                          {!notification.read && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                markAsRead(notification.id)
-                              }}
-                              className="text-xs text-blue-400 hover:text-blue-300 transition-colors"
-                            >
-                              Tandakan dibaca
-                            </button>
-                          )}
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              deleteNotification(notification.id)
-                            }}
-                            className="text-xs text-red-400 hover:text-red-300 transition-colors"
-                          >
-                            Padam
-                          </button>
-                        </div>
-                      </div>
-                    </div>
+                  <div className="mt-2 flex items-center gap-3 text-xs">
+                    {!notification.read && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          markAsRead(notification.id)
+                        }}
+                        className="font-medium text-brand-ink hover:underline"
+                      >
+                        Tandakan dibaca
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        deleteNotification(notification.id)
+                      }}
+                      className="font-medium text-ink-muted hover:text-bad-ink"
+                    >
+                      Padam
+                    </button>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </main>
+              </div>
+            ))}
+          </div>
+        )}
+      </PageContainer>
     </div>
   )
 }

@@ -4,6 +4,10 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuthSimple'
 import { supabase } from '@/lib/supabase'
+import { Button } from '@/components/ui/button'
+import { Card, CardBody, CardHeader } from '@/components/ui/card'
+import { Alert, Field, Input, PasswordInput, Select, Spinner } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/ui/page'
 
 // Type definitions
 interface Department {
@@ -156,199 +160,86 @@ export default function CreateAdminPage() {
   }
 
   return (
-    <div className="min-h-screen">
-      <div className="max-w-4xl mx-auto px-6 py-12">
-        <div className="mb-8">
-          <h1 className="cloudpeak-title">Cipta Pengguna Admin</h1>
-          <p className="mt-3 text-slate-300 text-lg">Tambah pengguna admin baharu ke dalam sistem</p>
-        </div>
+    <PageContainer className="max-w-3xl">
+      <PageHeader title="Cipta pengguna" description="Tambah pengguna baharu (termasuk admin) terus ke dalam sistem." />
 
-        <div className="cloudpeak-card max-w-2xl">
-          <div className="px-8 py-6 border-b border-slate-700/30">
-            <h2 className="text-xl font-medium text-white">Maklumat Pengguna Admin</h2>
-          </div>
-          
-          <div className="p-8">
-            {error && (
-              <div className="mb-6 bg-red-500/20 border border-red-500/30 text-red-300 px-6 py-4 rounded-lg">
-                {error}
-              </div>
+      <Card>
+        <CardHeader title="Maklumat pengguna" />
+        <CardBody>
+          {error && <Alert tone="bad" className="mb-4">{error}</Alert>}
+          {success && <Alert tone="ok" className="mb-4">{success}</Alert>}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <Field label="Nama penuh" htmlFor="ca-name">
+              <Input id="ca-name" type="text" name="name" value={formData.name} onChange={handleInputChange} required placeholder="Masukkan nama penuh" />
+            </Field>
+
+            <Field label="Alamat emel" htmlFor="ca-email">
+              <Input id="ca-email" type="email" name="email" value={formData.email} onChange={handleInputChange} required placeholder="contoh@moe.gov.my atau contoh@iab.moe.gov.my" />
+            </Field>
+
+            <Field label="Peranan" htmlFor="ca-role">
+              <Select id="ca-role" name="role" value={formData.role} onChange={handleInputChange}>
+                <option value="admin">Admin</option>
+                <option value="peneraju_pemeriksaan">Peneraju Pemeriksaan</option>
+                <option value="penyelaras_bahagian">Penyelaras Bahagian</option>
+                <option value="penyelaras_jpn">Penyelaras JPN</option>
+                <option value="pemantau">Pemantau</option>
+              </Select>
+            </Field>
+
+            {/* Dynamic dropdown based on role */}
+            {formData.role === 'penyelaras_bahagian' && (
+              <Field label="Bahagian" htmlFor="ca-dept">
+                <Select id="ca-dept" name="department_id" value={formData.department_id} onChange={handleInputChange} required>
+                  <option value="">Pilih Bahagian</option>
+                  {departments.map(dept => (
+                    <option key={dept.id} value={dept.id}>{dept.name} ({dept.code})</option>
+                  ))}
+                </Select>
+              </Field>
             )}
 
-            {success && (
-              <div className="mb-6 bg-green-500/20 border border-green-500/30 text-green-300 px-6 py-4 rounded-lg">
-                {success}
-              </div>
+            {formData.role === 'penyelaras_jpn' && (
+              <Field label="JPN" htmlFor="ca-jpn">
+                <Select id="ca-jpn" name="jpn_id" value={formData.jpn_id} onChange={handleInputChange} required>
+                  <option value="">Pilih JPN</option>
+                  {jpnList.map(jpn => (
+                    <option key={jpn.id} value={jpn.id}>{jpn.name} ({jpn.state})</option>
+                  ))}
+                </Select>
+              </Field>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div>
-                <label className="block text-sm font-medium text-white mb-3">
-                  Nama Penuh
-                </label>
-                <input
-                  type="text"
-                  name="name"
-                  value={formData.name}
-                  onChange={handleInputChange}
-                  required
-                  className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-slate-400"
-                  placeholder="Masukkan nama penuh"
-                />
-              </div>
+            {formData.role === 'peneraju_pemeriksaan' && (
+              <Field label="Sektor" htmlFor="ca-sector">
+                <Select id="ca-sector" name="sector" value={formData.sector} onChange={handleInputChange} required>
+                  <option value="">Pilih Sektor</option>
+                  {sectorOptions.map(sector => (
+                    <option key={sector.value} value={sector.value}>{sector.label}</option>
+                  ))}
+                </Select>
+              </Field>
+            )}
 
-              <div>
-                <label className="block text-sm font-medium text-white mb-3">
-                  Alamat Emel
-                </label>
-                <input
-                  type="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleInputChange}
-                  required
-                  className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-slate-400"
-                  placeholder="contoh@moe.gov.my atau contoh@iab.moe.gov.my"
-                />
-              </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Field label="Kata laluan" htmlFor="ca-pw" hint="Minimum 6 aksara">
+                <PasswordInput id="ca-pw" name="password" value={formData.password} onChange={handleInputChange} required autoComplete="new-password" />
+              </Field>
+              <Field label="Sahkan kata laluan" htmlFor="ca-pw2">
+                <PasswordInput id="ca-pw2" name="confirmPassword" value={formData.confirmPassword} onChange={handleInputChange} required autoComplete="new-password" placeholder="Ulang kata laluan" />
+              </Field>
+            </div>
 
-              <div>
-                <label className="block text-sm font-medium text-white mb-3">
-                  Peranan
-                </label>
-                <select
-                  name="role"
-                  value={formData.role}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                >
-                  <option value="admin">Admin</option>
-                  <option value="peneraju_pemeriksaan">Peneraju Pemeriksaan</option>
-                  <option value="penyelaras_bahagian">Penyelaras Bahagian</option>
-                  <option value="penyelaras_jpn">Penyelaras JPN</option>
-                  <option value="pemantau">Pemantau</option>
-                </select>
-              </div>
-
-              {/* Dynamic dropdown based on role */}
-              {formData.role === 'penyelaras_bahagian' && (
-                <div>
-                  <label className="block text-sm font-medium text-white mb-3">
-                    Bahagian
-                  </label>
-                  <select
-                    name="department_id"
-                    value={formData.department_id}
-                    onChange={handleInputChange}
-                    required
-                    className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                  >
-                    <option value="">Pilih Bahagian</option>
-                    {departments.map(dept => (
-                      <option key={dept.id} value={dept.id}>
-                        {dept.name} ({dept.code})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {formData.role === 'penyelaras_jpn' && (
-                <div>
-                  <label className="block text-sm font-medium text-white mb-3">
-                    JPN
-                  </label>
-                  <select
-                    name="jpn_id"
-                    value={formData.jpn_id}
-                    onChange={handleInputChange}
-                    required
-                    className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                  >
-                    <option value="">Pilih JPN</option>
-                    {jpnList.map(jpn => (
-                      <option key={jpn.id} value={jpn.id}>
-                        {jpn.name} ({jpn.state})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {formData.role === 'peneraju_pemeriksaan' && (
-                <div>
-                  <label className="block text-sm font-medium text-white mb-3">
-                    Sektor
-                  </label>
-                  <select
-                    name="sector"
-                    value={formData.sector}
-                    onChange={handleInputChange}
-                    required
-                    className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                  >
-                    <option value="">Pilih Sektor</option>
-                    {sectorOptions.map(sector => (
-                      <option key={sector.value} value={sector.value}>
-                        {sector.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-sm font-medium text-white mb-3">
-                    Kata Laluan
-                  </label>
-                  <input
-                    type="password"
-                    name="password"
-                    value={formData.password}
-                    onChange={handleInputChange}
-                    required
-                    className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-slate-400"
-                    placeholder="Minimum 6 aksara"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-white mb-3">
-                    Sahkan Kata Laluan
-                  </label>
-                  <input
-                    type="password"
-                    name="confirmPassword"
-                    value={formData.confirmPassword}
-                    onChange={handleInputChange}
-                    required
-                    className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-slate-400"
-                    placeholder="Ulang kata laluan"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end space-x-4 pt-6">
-                <button
-                  type="button"
-                  onClick={() => router.back()}
-                  className="px-6 py-3 bg-slate-600 hover:bg-slate-500 text-white rounded-lg transition-all transform hover:scale-105"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-all transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg"
-                >
-                  {isLoading ? 'Mencipta...' : 'Cipta Pengguna Admin'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      </div>
-    </div>
+            <div className="flex justify-end gap-2 border-t border-line pt-4">
+              <Button variant="secondary" onClick={() => router.back()}>Batal</Button>
+              <Button type="submit" disabled={isLoading}>
+                {isLoading ? <><Spinner /> Mencipta…</> : 'Cipta pengguna'}
+              </Button>
+            </div>
+          </form>
+        </CardBody>
+      </Card>
+    </PageContainer>
   )
 }

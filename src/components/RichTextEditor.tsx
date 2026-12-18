@@ -3,7 +3,7 @@ export default function RichTextEditor({ value, onChange }: { value: string; onC
     <textarea
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="w-full min-h-[200px] p-3 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+      className="w-full min-h-[200px] p-3 border border-line-strong rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-soft"
     />
   );
 }

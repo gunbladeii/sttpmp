@@ -92,7 +92,7 @@ export default function NotificationBell() {
     switch (type) {
       case 'new_syor':
         return (
-          <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center flex-shrink-0">
+          <div className="w-10 h-10 rounded-full bg-brand-soft flex items-center justify-center flex-shrink-0">
             <svg className="w-5 h-5 text-brand-ink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
             </svg>
@@ -100,16 +100,16 @@ export default function NotificationBell() {
         )
       case 'status_update':
         return (
-          <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="w-10 h-10 rounded-full bg-ok-soft flex items-center justify-center flex-shrink-0">
+            <svg className="w-5 h-5 text-ok-ink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
         )
       case 'new_response':
         return (
-          <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="w-10 h-10 rounded-full bg-brand-soft flex items-center justify-center flex-shrink-0">
+            <svg className="w-5 h-5 text-brand-ink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
             </svg>
           </div>
@@ -117,24 +117,24 @@ export default function NotificationBell() {
       case 'deadline':
       case 'overdue':
         return (
-          <div className={`w-10 h-10 rounded-full ${type === 'overdue' ? 'bg-red-500/20' : 'bg-orange-500/20'} flex items-center justify-center flex-shrink-0`}>
-            <svg className={`w-5 h-5 ${type === 'overdue' ? 'text-red-400' : 'text-orange-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className={`w-10 h-10 rounded-full ${type === 'overdue' ? 'bg-bad-soft' : 'bg-warn-soft'} flex items-center justify-center flex-shrink-0`}>
+            <svg className={`w-5 h-5 ${type === 'overdue' ? 'text-bad-ink' : 'text-warn-ink'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
         )
       case 'system':
         return (
-          <div className="w-10 h-10 rounded-full bg-indigo-500/20 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="w-10 h-10 rounded-full bg-brand-soft flex items-center justify-center flex-shrink-0">
+            <svg className="w-5 h-5 text-brand-ink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
         )
       default:
         return (
-          <div className="w-10 h-10 rounded-full bg-yellow-500/20 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="w-10 h-10 rounded-full bg-warn-soft flex items-center justify-center flex-shrink-0">
+            <svg className="w-5 h-5 text-warn-ink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
             </svg>
           </div>
@@ -205,7 +205,7 @@ export default function NotificationBell() {
                 <p className="text-ink-muted text-sm">Tiada notifikasi</p>
               </div>
             ) : (
-              <div className="divide-y divide-slate-700">
+              <div className="divide-y divide-line">
                 {notifications.map((notification) => (
                   <div
                     key={notification.id}
@@ -225,7 +225,7 @@ export default function NotificationBell() {
                             {notification.title}
                           </h4>
                           {!notification.read && (
-                            <span className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0 mt-1"></span>
+                            <span className="w-2 h-2 bg-brand rounded-full flex-shrink-0 mt-1"></span>
                           )}
                         </div>
                         
@@ -243,7 +243,7 @@ export default function NotificationBell() {
                               e.stopPropagation()
                               deleteNotification(notification.id)
                             }}
-                            className="text-xs text-red-400 hover:text-red-300 transition-colors"
+                            className="text-xs text-bad-ink hover:text-bad-ink transition-colors"
                             disabled={isNavigating}
                           >
                             Padam

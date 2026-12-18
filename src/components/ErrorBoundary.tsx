@@ -30,27 +30,27 @@ export class ErrorBoundary extends React.Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-          <div className="max-w-2xl w-full bg-red-500/10 border-2 border-red-500 rounded-lg p-6">
-            <h1 className="text-2xl font-bold text-red-400 mb-4">🚨 Error Detected</h1>
-            <div className="bg-slate-800 rounded p-4 mb-4">
-              <p className="text-white font-mono text-sm break-all">
+        <div className="min-h-screen bg-canvas flex items-center justify-center p-4">
+          <div className="max-w-2xl w-full bg-bad-soft border-2 border-bad rounded-lg p-6">
+            <h1 className="text-2xl font-bold text-bad-ink mb-4">🚨 Error Detected</h1>
+            <div className="bg-panel rounded p-4 mb-4">
+              <p className="text-ink font-mono text-sm break-all">
                 <strong>Error:</strong> {this.state.error?.toString()}
               </p>
             </div>
-            <div className="bg-slate-800 rounded p-4 mb-4 max-h-60 overflow-auto">
-              <p className="text-slate-300 font-mono text-xs whitespace-pre-wrap break-all">
+            <div className="bg-panel rounded p-4 mb-4 max-h-60 overflow-auto">
+              <p className="text-ink font-mono text-xs whitespace-pre-wrap break-all">
                 {this.state.errorInfo?.componentStack}
               </p>
             </div>
-            <div className="bg-slate-800 rounded p-4 mb-4 max-h-40 overflow-auto">
-              <p className="text-slate-400 font-mono text-xs break-all">
+            <div className="bg-panel rounded p-4 mb-4 max-h-40 overflow-auto">
+              <p className="text-ink-muted font-mono text-xs break-all">
                 <strong>Stack:</strong> {this.state.error?.stack}
               </p>
             </div>
             <button
               onClick={() => window.location.reload()}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold w-full"
+              className="bg-brand hover:bg-brand-hover text-white px-6 py-3 rounded-lg font-semibold w-full"
             >
               Reload Page
             </button>

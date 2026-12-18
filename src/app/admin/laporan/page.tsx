@@ -23,6 +23,15 @@ import {
   PolarRadiusAxis,
   Radar
 } from 'recharts'
+import type { StatusType } from '@/types'
+import { ChevronRight, CircleCheck, Download, Inbox, RotateCw, Search, X } from 'lucide-react'
+import { Badge, StatusBadge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardBody, CardHeader } from '@/components/ui/card'
+import { Alert, Input, Spinner } from '@/components/ui/field'
+import { EmptyState, PageContainer, PageHeader, Skeleton } from '@/components/ui/page'
+import { StatTile } from '@/components/ui/stat-tile'
+import { Pager } from '@/components/syor/syor-ui'
 
 // Types for our analytics data
 interface StatusByDepartment {
@@ -62,7 +71,8 @@ interface DimensionData {
   fullMark: number
 }
 
-const COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#06B6D4']
+// Categorical (identity) palette for the dark surface — validated with the dataviz checker (CVD/contrast pass)
+const COLORS = ['#9887ef', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#338ced']
 
 // ─── State Grid Cards ────────────────────────────────────────────────────────
 const STATE_LIST = [
@@ -84,174 +94,119 @@ const STATE_LIST = [
   { abbr: 'PJ',  label: 'WP Putrajaya',    jpnKey: 'putrajaya',       flag: '/flags/putrajaya.svg' },
 ]
 
+function statusAccent(d?: { selesai: number; dalam_tindakan: number; belum_selesai: number }) {
+  if (!d) return 'before:bg-line'
+  if (d.belum_selesai > 0) return 'before:bg-bad'
+  if (d.dalam_tindakan > 0) return 'before:bg-warn'
+  if (d.selesai > 0) return 'before:bg-ok'
+  return 'before:bg-line'
+}
+
+function EntityTile({
+  name,
+  avatar,
+  data,
+  onClick,
+}: {
+  name: string
+  avatar: React.ReactNode
+  data?: { selesai: number; dalam_tindakan: number; belum_selesai: number }
+  onClick?: () => void
+}) {
+  const total = data ? data.selesai + data.dalam_tindakan + data.belum_selesai : 0
+  const pctDone = total > 0 ? Math.round((data!.selesai / total) * 100) : 0
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!onClick}
+      className={`group relative overflow-hidden rounded-xl border border-line bg-panel p-3.5 text-left transition duration-200 before:absolute before:inset-x-0 before:top-0 before:h-[3px] enabled:hover:-translate-y-0.5 enabled:hover:border-line-strong enabled:hover:shadow-[0_12px_30px_-12px_rgba(0,0,0,0.8)] disabled:cursor-default ${statusAccent(data)}`}
+    >
+      <div className="flex items-center gap-3">
+        {avatar}
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-[0.8125rem] font-semibold leading-tight text-ink">{name}</p>
+          {data && <p className="tabular mt-0.5 text-xs text-ink-muted">{total} tugasan · {pctDone}% selesai</p>}
+        </div>
+      </div>
+      {data ? (
+        <>
+          <div className="tabular mt-3 grid grid-cols-3 gap-1 text-center">
+            <div className="rounded-md bg-ok-soft py-1">
+              <p className="text-base font-semibold leading-none text-ok-ink">{data.selesai}</p>
+              <p className="mt-0.5 text-[0.625rem] uppercase tracking-wide text-ok-ink/80">Selesai</p>
+            </div>
+            <div className="rounded-md bg-warn-soft py-1">
+              <p className="text-base font-semibold leading-none text-warn-ink">{data.dalam_tindakan}</p>
+              <p className="mt-0.5 text-[0.625rem] uppercase tracking-wide text-warn-ink/80">Tindakan</p>
+            </div>
+            <div className="rounded-md bg-bad-soft py-1">
+              <p className="text-base font-semibold leading-none text-bad-ink">{data.belum_selesai}</p>
+              <p className="mt-0.5 text-[0.625rem] uppercase tracking-wide text-bad-ink/80">Belum</p>
+            </div>
+          </div>
+          {total > 0 && (
+            <div className="mt-2.5 flex h-1 overflow-hidden rounded-full bg-line" aria-hidden="true">
+              {data.selesai > 0 && <div className="bg-ok" style={{ width: `${data.selesai / total * 100}%` }} />}
+              {data.dalam_tindakan > 0 && <div className="bg-warn" style={{ width: `${data.dalam_tindakan / total * 100}%` }} />}
+              {data.belum_selesai > 0 && <div className="bg-bad" style={{ width: `${data.belum_selesai / total * 100}%` }} />}
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="mt-3 text-center text-xs italic text-ink-faint">Tiada data</p>
+      )}
+    </button>
+  )
+}
+
 function StateGrid({ statusByJPN, onStateClick }: { statusByJPN: StatusByJPN[]; onStateClick: (name: string) => void }) {
   const getJPNData = (jpnKey: string) =>
     statusByJPN.find(j => j.name.toLowerCase() === jpnKey || j.name.toLowerCase().includes(jpnKey))
 
-  const getHeaderStyle = (jpnKey: string): React.CSSProperties => {
-    const d = getJPNData(jpnKey)
-    if (!d) return { background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)' }
-    if (d.belum_selesai > 0) return { background: 'linear-gradient(135deg, #991b1b 0%, #ef4444 100%)' }
-    if (d.dalam_tindakan > 0) return { background: 'linear-gradient(135deg, #b45309 0%, #f59e0b 100%)' }
-    if (d.selesai > 0) return { background: 'linear-gradient(135deg, #065f46 0%, #10b981 100%)' }
-    return { background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)' }
-  }
-
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
       {STATE_LIST.map(state => {
         const data = getJPNData(state.jpnKey)
-        const total = data ? data.selesai + data.dalam_tindakan + data.belum_selesai : 0
         return (
-          <div
+          <EntityTile
             key={state.abbr}
-            className="rounded-2xl overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl"
-            style={{
-              background: 'linear-gradient(160deg, #0d1b2e 0%, #111827 100%)',
-              border: '1px solid rgba(51,65,85,0.6)',
-              cursor: data ? 'pointer' : 'default',
-              boxShadow: '0 2px 12px rgba(0,0,0,0.4)',
-            }}
-            onClick={() => data && onStateClick(data.name)}
-          >
-            {/* Gradient header */}
-            <div
-              className="h-28 flex flex-col items-center justify-center relative overflow-hidden"
-              style={getHeaderStyle(state.jpnKey)}
-            >
-              {/* Decorative blobs */}
-              <div className="absolute -top-5 -right-5 w-20 h-20 rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }} />
-              <div className="absolute -bottom-7 -left-5 w-24 h-24 rounded-full" style={{ background: 'rgba(0,0,0,0.12)' }} />
-              {/* Flag circle */}
-              <div
-                className="relative z-10 w-16 h-16 rounded-full overflow-hidden shadow-xl flex-shrink-0"
-                style={{ border: '2.5px solid rgba(255,255,255,0.55)', boxShadow: '0 4px 16px rgba(0,0,0,0.5)' }}
-              >
-                <img
-                  src={state.flag}
-                  alt={state.label}
-                  className="w-full h-full object-cover"
-                  draggable={false}
-                />
-              </div>
-            </div>
-
-            {/* Content */}
-            <div className="px-4 py-3">
-              <p className="text-white font-semibold text-center text-sm mb-3 leading-tight truncate">{state.label}</p>
-
-              {data ? (
-                <>
-                  <div className="grid grid-cols-3 text-center border-t border-slate-700/40 pt-2.5">
-                    <div className="border-r border-slate-700/50 pr-1">
-                      <p className="text-emerald-400 font-black text-xl leading-none">{data.selesai}</p>
-                      <p className="text-slate-500 text-[9px] mt-1 uppercase tracking-wide">Selesai</p>
-                    </div>
-                    <div className="border-r border-slate-700/50 px-1">
-                      <p className="text-amber-400 font-black text-xl leading-none">{data.dalam_tindakan}</p>
-                      <p className="text-slate-500 text-[9px] mt-1 uppercase tracking-wide">Tindakan</p>
-                    </div>
-                    <div className="pl-1">
-                      <p className="text-red-400 font-black text-xl leading-none">{data.belum_selesai}</p>
-                      <p className="text-slate-500 text-[9px] mt-1 uppercase tracking-wide">Belum</p>
-                    </div>
-                  </div>
-                  {/* Progress bar */}
-                  {total > 0 && (
-                    <div className="flex h-1.5 rounded-full overflow-hidden mt-3">
-                      {data.selesai > 0 && (
-                        <div className="bg-emerald-500" style={{ width: `${data.selesai / total * 100}%` }} />
-                      )}
-                      {data.dalam_tindakan > 0 && (
-                        <div className="bg-amber-400" style={{ width: `${data.dalam_tindakan / total * 100}%` }} />
-                      )}
-                      {data.belum_selesai > 0 && (
-                        <div className="bg-red-500" style={{ width: `${data.belum_selesai / total * 100}%` }} />
-                      )}
-                    </div>
-                  )}
-                </>
-              ) : (
-                <p className="text-slate-600 text-center text-xs italic py-2">Tiada Data</p>
-              )}
-            </div>
-          </div>
+            name={state.label}
+            data={data}
+            onClick={data ? () => onStateClick(data.name) : undefined}
+            avatar={
+              <span className="size-9 shrink-0 overflow-hidden rounded-full ring-2 ring-line-strong">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={state.flag} alt="" className="h-full w-full object-cover" draggable={false} />
+              </span>
+            }
+          />
         )
       })}
     </div>
   )
 }
+
 function BahagianGrid({ statusByDepartment, onBahagianClick }: { statusByDepartment: StatusByDepartment[]; onBahagianClick: (name: string) => void }) {
   const getAbbr = (name: string): string =>
     name.split(/\s+/).filter(w => w.length > 0 && w.toLowerCase() !== 'dan').map(w => w[0].toUpperCase()).join('')
 
-  const getHeaderStyle = (d: StatusByDepartment): React.CSSProperties => {
-    if (d.belum_selesai > 0) return { background: 'linear-gradient(135deg, #991b1b 0%, #ef4444 100%)' }
-    if (d.dalam_tindakan > 0) return { background: 'linear-gradient(135deg, #b45309 0%, #f59e0b 100%)' }
-    if (d.selesai > 0) return { background: 'linear-gradient(135deg, #065f46 0%, #10b981 100%)' }
-    return { background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)' }
-  }
-
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
       {statusByDepartment.map(dept => {
-        const total = dept.selesai + dept.dalam_tindakan + dept.belum_selesai
         const abbr = getAbbr(dept.name)
         return (
-          <div
+          <EntityTile
             key={dept.name}
-            className="rounded-2xl overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl cursor-pointer"
-            style={{
-              background: 'linear-gradient(160deg, #0d1b2e 0%, #111827 100%)',
-              border: '1px solid rgba(51,65,85,0.6)',
-              boxShadow: '0 2px 12px rgba(0,0,0,0.4)',
-            }}
+            name={dept.name}
+            data={dept}
             onClick={() => onBahagianClick(dept.name)}
-          >
-            {/* Gradient header */}
-            <div
-              className="h-28 flex flex-col items-center justify-center relative overflow-hidden"
-              style={getHeaderStyle(dept)}
-            >
-              <div className="absolute -top-5 -right-5 w-20 h-20 rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }} />
-              <div className="absolute -bottom-7 -left-5 w-24 h-24 rounded-full" style={{ background: 'rgba(0,0,0,0.12)' }} />
-              {/* Abbreviation badge */}
-              <div
-                className="relative z-10 w-16 h-16 rounded-2xl flex items-center justify-center shadow-xl"
-                style={{ background: 'rgba(255,255,255,0.18)', backdropFilter: 'blur(6px)', border: '1.5px solid rgba(255,255,255,0.28)' }}
-              >
-                <span className="font-black text-white tracking-wider" style={{ fontSize: abbr.length > 5 ? '10px' : abbr.length > 3 ? '12px' : '16px', textShadow: '0 1px 4px rgba(0,0,0,0.4)' }}>
-                  {abbr}
-                </span>
-              </div>
-            </div>
-
-            {/* Content */}
-            <div className="px-4 py-3">
-              <p className="text-white font-semibold text-center text-sm mb-3 leading-tight line-clamp-2 min-h-[2.5rem]">{dept.name}</p>
-              <div className="grid grid-cols-3 text-center border-t border-slate-700/40 pt-2.5">
-                <div className="border-r border-slate-700/50 pr-1">
-                  <p className="text-emerald-400 font-black text-xl leading-none">{dept.selesai}</p>
-                  <p className="text-slate-500 text-[9px] mt-1 uppercase tracking-wide">Selesai</p>
-                </div>
-                <div className="border-r border-slate-700/50 px-1">
-                  <p className="text-amber-400 font-black text-xl leading-none">{dept.dalam_tindakan}</p>
-                  <p className="text-slate-500 text-[9px] mt-1 uppercase tracking-wide">Tindakan</p>
-                </div>
-                <div className="pl-1">
-                  <p className="text-red-400 font-black text-xl leading-none">{dept.belum_selesai}</p>
-                  <p className="text-slate-500 text-[9px] mt-1 uppercase tracking-wide">Belum</p>
-                </div>
-              </div>
-              {total > 0 && (
-                <div className="flex h-1.5 rounded-full overflow-hidden mt-3">
-                  {dept.selesai > 0 && <div className="bg-emerald-500" style={{ width: `${dept.selesai / total * 100}%` }} />}
-                  {dept.dalam_tindakan > 0 && <div className="bg-amber-400" style={{ width: `${dept.dalam_tindakan / total * 100}%` }} />}
-                  {dept.belum_selesai > 0 && <div className="bg-red-500" style={{ width: `${dept.belum_selesai / total * 100}%` }} />}
-                </div>
-              )}
-            </div>
-          </div>
+            avatar={
+              <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft font-semibold tracking-wide text-brand-ink ring-1 ring-brand/30 ${abbr.length > 4 ? 'text-[0.5625rem]' : 'text-[0.6875rem]'}`}>
+                {abbr.slice(0, 6)}
+              </span>
+            }
+          />
         )
       })}
     </div>
@@ -563,256 +518,189 @@ export default function DashboardLaporan() {
   // Show loading if either auth is loading or data is loading
   if (authLoading || loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-6"></div>
-          <p className="text-slate-300 text-lg">
-            {authLoading ? 'Mengesahkan pengguna...' : 'Memuat data laporan...'}
-          </p>
+      <PageContainer>
+        <Skeleton className="h-7 w-56" />
+        <Skeleton className="mt-2 h-4 w-96" />
+        <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-32 rounded-xl" />)}
         </div>
-      </div>
+        <p className="mt-4 flex items-center gap-2 text-[0.8125rem] text-ink-muted">
+          <Spinner /> {authLoading ? 'Mengesahkan pengguna…' : 'Memuat data laporan…'}
+        </p>
+      </PageContainer>
     )
   }
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="max-w-md mx-auto cloudpeak-card p-8">
-          <div className="text-center">
-            <div className="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center mx-auto mb-6">
-              <svg className="w-8 h-8 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <h3 className="text-xl font-bold text-white mb-3">Ralat Memuat Data</h3>
-            <p className="text-slate-300 mb-6">{error}</p>
-            <button
-              onClick={() => window.location.reload()}
-              className="cloudpeak-button px-6 py-3 rounded-lg transition-all"
-            >
-              Cuba Lagi
-            </button>
-          </div>
+      <PageContainer className="flex min-h-[60vh] items-center justify-center">
+        <div className="w-full max-w-md rounded-2xl border border-line bg-panel p-6">
+          <Alert tone="bad" title="Ralat memuat data">{error}</Alert>
+          <Button variant="secondary" className="mt-4 w-full" onClick={() => window.location.reload()}>
+            <RotateCw aria-hidden="true" /> Cuba lagi
+          </Button>
         </div>
-      </div>
+      </PageContainer>
     )
   }
 
+  const tooltipStyle = {
+    backgroundColor: 'var(--raised)',
+    border: '1px solid var(--line-strong)',
+    borderRadius: 10,
+    color: 'var(--ink)',
+    fontSize: 12,
+    boxShadow: '0 12px 30px -10px rgba(0,0,0,0.7)',
+  }
+  const totals = statusByDepartment.concat(statusByJPN).reduce(
+    (acc, d) => ({ s: acc.s + d.selesai, d: acc.d + d.dalam_tindakan, b: acc.b + d.belum_selesai }),
+    { s: 0, d: 0, b: 0 }
+  )
+  const totalTugasan = totals.s + totals.d + totals.b
+
   return (
-    <div className="min-h-screen">
-      {/* <DashboardHeader /> */}
-      <div className="max-w-7xl mx-auto px-6 py-12">
-        <div className="mb-8 flex items-start justify-between gap-4 flex-wrap">
+    <PageContainer>
+      <PageHeader
+        title="Laporan"
+        description="Analisis status Perakuan Menteri mengikut Bahagian, JPN dan sektor peneraju."
+        actions={
+          <Button onClick={handleExcelDownload} disabled={excelLoading}>
+            {excelLoading ? <><Spinner /> Menjana…</> : <><Download aria-hidden="true" /> Muat turun Excel</>}
+          </Button>
+        }
+      />
+
+      {/* Ringkasan tugasan */}
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label="Jumlah tugasan" value={totalTugasan} tone="brand" footnote="Bahagian + JPN" />
+        <StatTile label="Selesai" value={totals.s} tone="ok" aside={`${totalTugasan ? Math.round(totals.s / totalTugasan * 100) : 0}%`} percent={totalTugasan ? totals.s / totalTugasan * 100 : 0} />
+        <StatTile label="Dalam tindakan" value={totals.d} tone="warn" aside={`${totalTugasan ? Math.round(totals.d / totalTugasan * 100) : 0}%`} percent={totalTugasan ? totals.d / totalTugasan * 100 : 0} />
+        <StatTile label="Tiada maklum balas" value={topDelayedSyor.length} tone="bad" footnote="Rekod dalam senarai di bawah" />
+      </div>
+
+      <div className="mb-6 grid gap-4 xl:grid-cols-2">
+        {/* Status by Department — Card Grid */}
+        <Card>
+          <CardHeader title="Status mengikut Bahagian" description="Klik kad untuk senarai Perakuan Menteri" action={<Badge tone="neutral" className="tabular">{statusByDepartment.length}</Badge>} />
+          <CardBody>
+            <BahagianGrid statusByDepartment={statusByDepartment} onBahagianClick={(name) => openDrilldown('bahagian', name)} />
+          </CardBody>
+        </Card>
+
+        {/* Status by JPN — State Grid Cards */}
+        <Card>
+          <CardHeader title="Status mengikut JPN" description="Klik kad negeri untuk senarai Perakuan Menteri" action={<Badge tone="neutral" className="tabular">{STATE_LIST.length}</Badge>} />
+          <CardBody>
+            <StateGrid statusByJPN={statusByJPN} onStateClick={(name) => openDrilldown('jpn', name)} />
+          </CardBody>
+        </Card>
+      </div>
+
+      {/* Senarai PM Tiada Maklum Balas */}
+      <Card className="mb-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-3">
           <div>
-            <h1 className="cloudpeak-title">Dashboard Laporan</h1>
-            <p className="mt-3 text-slate-300 text-lg">Analisis komprehensif data Perakuan Menteri dan tindakan</p>
+            <h2 className="text-[0.9375rem] font-semibold text-ink">Perakuan Menteri tiada maklum balas</h2>
+            <p className="mt-0.5 text-xs text-ink-muted">Disusun mengikut tempoh terlama tiada tindakan · {topDelayedSyor.length} rekod</p>
           </div>
-          <button
-            onClick={handleExcelDownload}
-            disabled={excelLoading}
-            className="flex items-center gap-2 px-5 py-3 rounded-lg font-medium text-sm transition-all disabled:opacity-60 disabled:cursor-not-allowed"
-            style={{ background: 'linear-gradient(135deg, #16a34a, #15803d)', color: '#fff', boxShadow: '0 2px 8px rgba(22,163,74,0.35)' }}
-          >
-            {excelLoading ? (
-              <>
-                <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
-                </svg>
-                Menjana...
-              </>
-            ) : (
-              <>
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3M3 17V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-                </svg>
-                Muat Turun Excel
-              </>
-            )}
-          </button>
+          <Input
+            aria-label="Cari bahagian, JPN atau peneraju"
+            icon={<Search />}
+            placeholder="Cari bahagian / JPN / peneraju…"
+            value={noResponseSearch}
+            onChange={e => { setNoResponseSearch(e.target.value); setNoResponsePage(1) }}
+            className="h-9 w-full sm:w-72"
+          />
         </div>
 
-        {/* Bar Charts Section */}
-        <div className="flex flex-col gap-8 mb-8">
-          {/* Status by Department — Card Grid */}
-          <div className="cloudpeak-card p-6">
-            <h2 className="text-xl font-bold text-white mb-2">Status Mengikut Bahagian</h2>
-            <p className="text-xs text-slate-400 mb-5">Klik pada kad bahagian untuk lihat senarai Perakuan Menteri</p>
-            <BahagianGrid
-              statusByDepartment={statusByDepartment}
-              onBahagianClick={(name) => openDrilldown('bahagian', name)}
-            />
-          </div>
+        {(() => {
+          const q = noResponseSearch.toLowerCase()
+          const filtered = topDelayedSyor.filter(s =>
+            !q ||
+            s.assignedTo.toLowerCase().includes(q) ||
+            s.creatorSector.toLowerCase().includes(q) ||
+            s.title.toLowerCase().includes(q)
+          )
+          const totalPages = Math.max(1, Math.ceil(filtered.length / NO_RESPONSE_PER_PAGE))
+          const page = Math.min(noResponsePage, totalPages)
+          const paged = filtered.slice((page - 1) * NO_RESPONSE_PER_PAGE, page * NO_RESPONSE_PER_PAGE)
 
-          {/* Status by JPN — State Grid Cards */}
-          <div className="cloudpeak-card p-6">
-            <h2 className="text-xl font-bold text-white mb-2">Status Mengikut JPN</h2>
-            <p className="text-xs text-slate-400 mb-5">Klik pada kad negeri untuk lihat senarai Perakuan Menteri</p>
-            <StateGrid
-              statusByJPN={statusByJPN}
-              onStateClick={(name) => openDrilldown('jpn', name)}
-            />
-          </div>
-        </div>
+          if (topDelayedSyor.length === 0) return (
+            <CardBody>
+              <EmptyState icon={<CircleCheck />} title="Tiada Perakuan Menteri tanpa maklum balas" description="Semua Perakuan Menteri telah diambil tindakan." />
+            </CardBody>
+          )
 
-        {/* Senarai PM Tiada Maklum Balas */}
-        <div className="cloudpeak-card p-6 mb-8">
-          <div className="flex items-start justify-between flex-wrap gap-4 mb-5">
-            <div>
-              <h2 className="text-xl font-bold text-white">Senarai Perakuan Menteri yang tiada maklum balas</h2>
-              <p className="text-xs text-slate-400 mt-1">Disusun mengikut tempoh terlama tiada tindakan &mdash; {topDelayedSyor.length} rekod</p>
-            </div>
-            {/* Search */}
-            <div className="relative">
-              <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
-              </svg>
-              <input
-                type="text"
-                placeholder="Cari bahagian / JPN / peneraju..."
-                value={noResponseSearch}
-                onChange={e => { setNoResponseSearch(e.target.value); setNoResponsePage(1) }}
-                className="pl-9 pr-4 py-2 rounded-lg text-sm text-slate-200 placeholder-slate-500 outline-none focus:ring-2 focus:ring-blue-500/50"
-                style={{ background: 'rgba(30,41,59,0.8)', border: '1px solid rgba(71,85,105,0.5)', minWidth: 260 }}
-              />
-            </div>
-          </div>
-
-          {(() => {
-            const q = noResponseSearch.toLowerCase()
-            const filtered = topDelayedSyor.filter(s =>
-              !q ||
-              s.assignedTo.toLowerCase().includes(q) ||
-              s.creatorSector.toLowerCase().includes(q) ||
-              s.title.toLowerCase().includes(q)
-            )
-            const totalPages = Math.max(1, Math.ceil(filtered.length / NO_RESPONSE_PER_PAGE))
-            const page = Math.min(noResponsePage, totalPages)
-            const paged = filtered.slice((page - 1) * NO_RESPONSE_PER_PAGE, page * NO_RESPONSE_PER_PAGE)
-
-            if (topDelayedSyor.length === 0) return (
-              <div className="text-center py-12">
-                <div className="w-16 h-16 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <svg className="w-8 h-8 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                </div>
-                <p className="text-slate-300">Tiada Perakuan Menteri yang tiada maklum balas ketika ini</p>
-                <p className="text-slate-400 text-sm mt-2">Semua Perakuan Menteri telah diambil tindakan</p>
-              </div>
-            )
-
-            return (
-              <>
-                {/* Table */}
-                <div className="overflow-x-auto rounded-xl" style={{ border: '1px solid rgba(51,65,85,0.5)' }}>
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr style={{ background: 'rgba(15,23,42,0.8)', borderBottom: '1px solid rgba(51,65,85,0.6)' }}>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider w-12">#</th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Tajuk Perakuan Menteri</th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Bahagian / JPN</th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Peneraju</th>
-                        <th className="px-4 py-3 text-center text-xs font-semibold text-slate-400 uppercase tracking-wider">Keutamaan</th>
-                        <th className="px-4 py-3 text-center text-xs font-semibold text-slate-400 uppercase tracking-wider">Hari Tiada Maklum Balas</th>
+          return (
+            <>
+              <div className="overflow-x-auto border-t border-line">
+                <table className="w-full text-[0.875rem]">
+                  <thead className="bg-sunken/60 text-left text-xs font-medium uppercase tracking-wider text-ink-muted">
+                    <tr>
+                      <th className="w-12 px-5 py-3">#</th>
+                      <th className="px-5 py-3">Tajuk Perakuan Menteri</th>
+                      <th className="px-5 py-3">Bahagian / JPN</th>
+                      <th className="px-5 py-3">Peneraju</th>
+                      <th className="px-5 py-3 text-center">Keutamaan</th>
+                      <th className="px-5 py-3 text-right">Hari tiada maklum balas</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {paged.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-10 text-center italic text-ink-faint">Tiada rekod sepadan carian</td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {paged.length === 0 ? (
-                        <tr>
-                          <td colSpan={6} className="text-center py-10 text-slate-500 italic">Tiada rekod sepadan carian</td>
+                    ) : paged.map((syor, i) => {
+                      const rowNum = (page - 1) * NO_RESPONSE_PER_PAGE + i + 1
+                      return (
+                        <tr
+                          key={syor.rowKey}
+                          onClick={() => router.push(`/syor/${syor.id}`)}
+                          className="cursor-pointer transition-colors hover:bg-sunken"
+                        >
+                          <td className="tabular px-5 py-3 text-xs text-ink-faint">{rowNum}</td>
+                          <td className="px-5 py-3">
+                            <p className="line-clamp-2 max-w-sm font-medium leading-snug text-ink">{syor.title}</p>
+                          </td>
+                          <td className="max-w-[200px] px-5 py-3 text-[0.8125rem] text-ink"><span className="line-clamp-2">{syor.assignedTo}</span></td>
+                          <td className="px-5 py-3 text-[0.8125rem] text-ink-muted">{syor.creatorSector}</td>
+                          <td className="px-5 py-3 text-center">
+                            <Badge tone={syor.priority === 'kritikal' ? 'bad' : syor.priority === 'tinggi' ? 'warn' : 'neutral'}>{syor.priority}</Badge>
+                          </td>
+                          <td className="px-5 py-3 text-right">
+                            <span className={`tabular text-base font-semibold ${
+                              syor.daysNoResponse >= 30 ? 'text-bad-ink' :
+                              syor.daysNoResponse >= 14 ? 'text-warn-ink' : 'text-ink'
+                            }`}>{syor.daysNoResponse}</span>
+                            <span className="ml-1 text-xs text-ink-faint">hari</span>
+                          </td>
                         </tr>
-                      ) : paged.map((syor, i) => {
-                        const rowNum = (page - 1) * NO_RESPONSE_PER_PAGE + i + 1
-                        const isEven = i % 2 === 0
-                        return (
-                          <tr
-                            key={syor.rowKey}
-                            onClick={() => router.push(`/syor/${syor.id}`)}
-                            className="cursor-pointer transition-colors duration-150 hover:bg-slate-700/40"
-                            style={{ background: isEven ? 'rgba(15,23,42,0.4)' : 'rgba(30,41,59,0.3)', borderBottom: '1px solid rgba(51,65,85,0.3)' }}
-                          >
-                            <td className="px-4 py-3 text-slate-500 font-mono text-xs">{rowNum}</td>
-                            <td className="px-4 py-3">
-                              <p className="text-white font-medium leading-snug line-clamp-2 max-w-xs">{syor.title}</p>
-                            </td>
-                            <td className="px-4 py-3 text-slate-300 text-xs max-w-[180px]">
-                              <span className="line-clamp-2">{syor.assignedTo}</span>
-                            </td>
-                            <td className="px-4 py-3 text-slate-400 text-xs">{syor.creatorSector}</td>
-                            <td className="px-4 py-3 text-center">
-                              <span className={`inline-block px-2.5 py-1 text-xs font-medium rounded-full ${
-                                syor.priority === 'kritikal' ? 'bg-red-500/20 text-red-300' :
-                                syor.priority === 'tinggi' ? 'bg-orange-500/20 text-orange-300' :
-                                syor.priority === 'sederhana' ? 'bg-yellow-500/20 text-yellow-300' :
-                                'bg-green-500/20 text-green-300'
-                              }`}>{syor.priority}</span>
-                            </td>
-                            <td className="px-4 py-3 text-center">
-                              <span className={`text-lg font-black ${
-                                syor.daysNoResponse >= 30 ? 'text-red-400' :
-                                syor.daysNoResponse >= 14 ? 'text-amber-400' : 'text-slate-300'
-                              }`}>{syor.daysNoResponse}</span>
-                              <p className="text-slate-600 text-[10px]">hari</p>
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Pagination */}
+              {totalPages > 1 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
+                  <p className="tabular text-xs text-ink-muted">
+                    {(page - 1) * NO_RESPONSE_PER_PAGE + 1}–{Math.min(page * NO_RESPONSE_PER_PAGE, filtered.length)} daripada {filtered.length} rekod
+                  </p>
+                  <Pager page={page} total={totalPages} onChange={setNoResponsePage} />
                 </div>
+              )}
+            </>
+          )
+        })()}
+      </Card>
 
-                {/* Pagination */}
-                {totalPages > 1 && (
-                  <div className="flex items-center justify-between mt-4 px-1">
-                    <p className="text-xs text-slate-500">
-                      Menunjukkan {(page - 1) * NO_RESPONSE_PER_PAGE + 1}–{Math.min(page * NO_RESPONSE_PER_PAGE, filtered.length)} daripada {filtered.length} rekod
-                    </p>
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => setNoResponsePage(p => Math.max(1, p - 1))}
-                        disabled={page === 1}
-                        className="px-3 py-1.5 rounded-lg text-xs text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-700/50 transition-colors"
-                        style={{ border: '1px solid rgba(71,85,105,0.5)' }}
-                      >← Prev</button>
-                      {Array.from({ length: totalPages }, (_, i) => i + 1)
-                        .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
-                        .reduce<(number | '...')[]>((acc, p, idx, arr) => {
-                          if (idx > 0 && typeof arr[idx - 1] === 'number' && (p as number) - (arr[idx - 1] as number) > 1) acc.push('...')
-                          acc.push(p); return acc
-                        }, [])
-                        .map((p, idx) => p === '...' ? (
-                          <span key={`ellipsis-${idx}`} className="px-2 text-slate-600 text-xs">…</span>
-                        ) : (
-                          <button
-                            key={p}
-                            onClick={() => setNoResponsePage(p as number)}
-                            className={`w-8 h-8 rounded-lg text-xs font-medium transition-colors ${
-                              page === p ? 'text-white' : 'text-slate-400 hover:bg-slate-700/50'
-                            }`}
-                            style={page === p ? { background: 'linear-gradient(135deg, #3b82f6, #2563eb)' } : { border: '1px solid rgba(71,85,105,0.4)' }}
-                          >{p}</button>
-                        ))}
-                      <button
-                        onClick={() => setNoResponsePage(p => Math.min(totalPages, p + 1))}
-                        disabled={page === totalPages}
-                        className="px-3 py-1.5 rounded-lg text-xs text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-700/50 transition-colors"
-                        style={{ border: '1px solid rgba(71,85,105,0.5)' }}
-                      >Next →</button>
-                    </div>
-                  </div>
-                )}
-              </>
-            )
-          })()}
-        </div>
-
-        {/* Pie Chart and Spider Web Chart */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Sector Issues Pie Chart */}
-          <div className="cloudpeak-card p-6">
-            <h2 className="text-xl font-bold text-white mb-6">Maklum Balas Perakuan Menteri ikut Sektor Peneraju</h2>
-            <p className="text-xs text-slate-400 mb-4">Klik pada slice untuk lihat syor sektor peneraju</p>
+      {/* Pie Chart and Spider Web Chart */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {/* Sector Issues Pie Chart */}
+        <Card>
+          <CardHeader title="Perakuan Menteri ikut sektor peneraju" description="Klik pada potongan atau label untuk senarai syor sektor" />
+          <CardBody>
             <ResponsiveContainer width="100%" height={260}>
               <PieChart>
                 <Pie
@@ -821,8 +709,9 @@ export default function DashboardLaporan() {
                   cy="50%"
                   labelLine={false}
                   label={false}
-                  outerRadius={100}
-                  fill="#8884d8"
+                  innerRadius={62}
+                  outerRadius={104}
+                  paddingAngle={1}
                   dataKey="count"
                   style={{ cursor: 'pointer' }}
                   onClick={(data) => {
@@ -833,163 +722,112 @@ export default function DashboardLaporan() {
                     <Cell
                       key={`cell-${index}`}
                       fill={COLORS[index % COLORS.length]}
-                      stroke={drilldown?.name === entry.sector ? '#fff' : 'none'}
-                      strokeWidth={drilldown?.name === entry.sector ? 3 : 0}
+                      stroke={drilldown?.name === entry.sector ? 'var(--ink)' : 'var(--panel)'}
+                      strokeWidth={2}
                     />
                   ))}
                 </Pie>
-                <Tooltip 
+                <Tooltip
                   formatter={(value: any, name: any, props: any) => [
                     `${value} syor (${props.payload.percentage}%)`,
                     props.payload.sector
                   ]}
-                  contentStyle={{ 
-                    backgroundColor: '#1e293b', 
-                    border: '1px solid #334155',
-                    borderRadius: '8px',
-                    color: '#f8fafc'
-                  }} 
+                  contentStyle={tooltipStyle}
+                  itemStyle={{ color: 'var(--ink)' }}
                 />
               </PieChart>
             </ResponsiveContainer>
-            <div className="mt-4 flex flex-wrap justify-center gap-4">
+            <div className="mt-3 flex flex-wrap justify-center gap-1.5">
               {sectorIssues.map((sector, index) => (
-                <div
+                <button
+                  type="button"
                   key={sector.sector}
-                  className="flex items-center gap-2 px-3 py-2 bg-slate-800/40 rounded-lg cursor-pointer hover:ring-2 hover:ring-white/30 transition-all"
+                  className="inline-flex items-center gap-2 rounded-full border border-line bg-sunken/60 px-3 py-1.5 text-[0.8125rem] transition-colors hover:border-line-strong"
                   onClick={() => openDrilldown('sektor', sector.sector)}
                 >
-                  <div 
-                    className="w-3 h-3 rounded-full flex-shrink-0" 
-                    style={{ backgroundColor: COLORS[index % COLORS.length] }}
-                  />
-                  <span className="text-sm text-white font-medium">{sector.sector}</span>
-                  <span className="text-sm text-slate-400">({sector.count} — {sector.percentage}%)</span>
-                </div>
+                  <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: COLORS[index % COLORS.length] }} aria-hidden="true" />
+                  <span className="font-medium text-ink">{sector.sector}</span>
+                  <span className="tabular text-ink-muted">{sector.count} · {sector.percentage}%</span>
+                </button>
               ))}
             </div>
-          </div>
+          </CardBody>
+        </Card>
 
-          {/* Dimension Spider Web Chart */}
-          <div className="cloudpeak-card p-6">
-            <h2 className="text-xl font-bold text-white mb-6">Dimensi Tumpuan Perakuan Menteri</h2>
-            <ResponsiveContainer width="100%" height={300}>
+        {/* Dimension Spider Web Chart */}
+        <Card>
+          <CardHeader title="Dimensi tumpuan Perakuan Menteri" description="Bilangan Perakuan Menteri bagi setiap dimensi" />
+          <CardBody>
+            <ResponsiveContainer width="100%" height={320}>
               <RadarChart data={dimensionData}>
-                <PolarGrid stroke="#334155" />
-                <PolarAngleAxis dataKey="dimension" tick={{ fontSize: 12, fill: '#94a3b8' }} />
-                <PolarRadiusAxis 
-                  angle={90} 
-                  domain={[0, 'dataMax']} 
-                  tick={{ fontSize: 10, fill: '#94a3b8' }} 
-                />
+                <PolarGrid stroke="var(--line-strong)" />
+                <PolarAngleAxis dataKey="dimension" tick={{ fontSize: 12, fill: 'var(--ink-muted)' }} />
+                <PolarRadiusAxis angle={90} domain={[0, 'dataMax']} tick={{ fontSize: 10, fill: 'var(--ink-faint)' }} axisLine={false} />
                 <Radar
                   name="Bilangan Perakuan Menteri"
                   dataKey="count"
-                  stroke="#3B82F6"
-                  fill="#3B82F6"
-                  fillOpacity={0.2}
+                  stroke="#9887ef"
+                  fill="#9887ef"
+                  fillOpacity={0.22}
                   strokeWidth={2}
+                  dot={{ r: 4, fill: '#9887ef', stroke: 'var(--panel)', strokeWidth: 2 }}
                 />
-                <Tooltip 
-                  contentStyle={{ 
-                    backgroundColor: '#1e293b', 
-                    border: '1px solid #334155',
-                    borderRadius: '8px',
-                    color: '#f8fafc'
-                  }} 
-                />
+                <Tooltip contentStyle={tooltipStyle} itemStyle={{ color: 'var(--ink)' }} />
               </RadarChart>
             </ResponsiveContainer>
-          </div>
-        </div>
+          </CardBody>
+        </Card>
       </div>
 
       {/* Drilldown Modal */}
       {drilldown && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }}
-          onClick={() => setDrilldown(null)}
-        >
-          <div
-            className="w-full max-w-2xl rounded-xl shadow-2xl overflow-hidden"
-            style={{ background: '#1a2236', border: '1px solid rgba(148,163,184,0.15)', maxHeight: '80vh' }}
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="flex items-start justify-between p-6" style={{ borderBottom: '1px solid rgba(148,163,184,0.15)' }}>
-              <div>
-                <p className="text-xs text-slate-400 uppercase tracking-wider mb-1">
-                  {drilldown.type === 'bahagian' ? 'Bahagian' : drilldown.type === 'jpn' ? 'JPN' : 'Sektor Peneraju'}
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="drill-title">
+          <button type="button" aria-label="Tutup" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setDrilldown(null)} />
+          <div className="relative flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-raised shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+              <div className="min-w-0">
+                <p className="text-xs font-medium uppercase tracking-wider text-ink-faint">
+                  {drilldown.type === 'bahagian' ? 'Bahagian' : drilldown.type === 'jpn' ? 'JPN' : 'Sektor peneraju'}
                 </p>
-                <h3 className="text-xl font-bold text-white">{drilldown.name}</h3>
-                <p className="text-slate-400 text-sm mt-1">{drilldown.items.length} Perakuan Menteri dijumpai</p>
+                <h3 id="drill-title" className="mt-0.5 text-base font-semibold text-ink">{drilldown.name}</h3>
+                <p className="tabular mt-0.5 text-xs text-ink-muted">{drilldown.items.length} Perakuan Menteri dijumpai</p>
               </div>
-              <button
-                onClick={() => setDrilldown(null)}
-                className="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-700/50 transition-colors ml-4 mt-1"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
+              <Button variant="ghost" size="icon" aria-label="Tutup" onClick={() => setDrilldown(null)}>
+                <X aria-hidden="true" />
+              </Button>
             </div>
 
-            {/* Modal Body */}
-            <div className="overflow-y-auto p-6 space-y-3" style={{ maxHeight: 'calc(80vh - 110px)' }}>
+            <div className="space-y-2 overflow-y-auto p-4 sm:p-5">
               {drilldown.items.length === 0 ? (
-                <div className="text-center py-12 text-slate-400">Tiada Perakuan Menteri dijumpai untuk entiti ini.</div>
+                <EmptyState icon={<Inbox />} title="Tiada Perakuan Menteri dijumpai untuk entiti ini." />
               ) : (
                 drilldown.items.map(item => (
-                  <div
+                  <button
+                    type="button"
                     key={item.id}
                     onClick={() => router.push(`/syor/${item.id}`)}
-                    className="flex items-start gap-4 p-4 rounded-lg cursor-pointer transition-all hover:bg-slate-700/40"
-                    style={{ background: 'rgba(30,41,59,0.5)', border: '1px solid rgba(148,163,184,0.1)' }}
+                    className="flex w-full items-start gap-3 rounded-lg border border-line bg-panel p-3.5 text-left transition-colors hover:border-line-strong hover:bg-sunken"
                   >
-                    {/* Status dot */}
-                    <div className="flex-shrink-0 mt-1">
-                      <div className={`w-3 h-3 rounded-full ${
-                        item.status === 'selesai' ? 'bg-green-400' :
-                        item.status === 'dalam_tindakan' ? 'bg-amber-400' : 'bg-red-400'
-                      }`} />
-                    </div>
-                    {/* Content */}
-                    <div className="flex-1 min-w-0">
-                      <p className="text-white text-sm font-medium leading-snug line-clamp-2">{item.title}</p>
-                      <p className="text-slate-500 text-xs mt-1">
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-[0.875rem] font-medium leading-snug text-ink">{item.title}</p>
+                      <p className="tabular mt-1 text-xs text-ink-faint">
                         {new Date(item.createdAt).toLocaleDateString('ms-MY', { day: '2-digit', month: 'short', year: 'numeric' })}
                       </p>
                     </div>
-                    {/* Badges */}
-                    <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                        item.status === 'selesai' ? 'bg-green-500/20 text-green-300' :
-                        item.status === 'dalam_tindakan' ? 'bg-amber-500/20 text-amber-300' :
-                        'bg-red-500/20 text-red-300'
-                      }`}>
-                        {item.status === 'selesai' ? 'Selesai' : item.status === 'dalam_tindakan' ? 'Dalam Tindakan' : 'Belum Tindakan'}
-                      </span>
-                      <span className={`px-2 py-0.5 rounded-full text-xs ${
-                        item.priority === 'kritikal' ? 'bg-red-500/20 text-red-300' :
-                        item.priority === 'tinggi' ? 'bg-orange-500/20 text-orange-300' :
-                        item.priority === 'sederhana' ? 'bg-yellow-500/20 text-yellow-300' :
-                        'bg-slate-500/20 text-slate-300'
-                      }`}>
-                        {item.priority}
-                      </span>
+                    <div className="flex shrink-0 flex-col items-end gap-1.5">
+                      <StatusBadge status={(item.status || 'belum_selesai') as StatusType} />
+                      {item.priority && (
+                        <Badge tone={item.priority === 'kritikal' ? 'bad' : item.priority === 'tinggi' ? 'warn' : 'neutral'}>{item.priority}</Badge>
+                      )}
                     </div>
-                    {/* Arrow */}
-                    <svg className="w-4 h-4 text-slate-500 flex-shrink-0 mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </div>
+                    <ChevronRight className="mt-0.5 size-4 shrink-0 text-ink-faint" aria-hidden="true" />
+                  </button>
                 ))
               )}
             </div>
           </div>
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }

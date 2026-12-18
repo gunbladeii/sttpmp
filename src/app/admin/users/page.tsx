@@ -5,6 +5,13 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuthSimple'
 import DashboardHeader from '@/components/DashboardHeader'
 import { supabase } from '@/lib/supabase'
+import { Ban, CircleCheck, Copy, KeyRound, Pencil, Search, Users } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Alert, Field, Input, Select, Spinner } from '@/components/ui/field'
+import { EmptyState, PageContainer, PageHeader, Skeleton } from '@/components/ui/page'
+import { Pager } from '@/components/syor/syor-ui'
 
 interface User {
   id: string
@@ -73,13 +80,13 @@ const getSectorLabel = (sector: string | null) => {
 
 const getRoleColor = (role: string) => {
   switch (role) {
-    case 'admin': return 'bg-red-500/20 text-red-300 border-red-500/30'
-    case 'peneraju_pemeriksaan': return 'bg-purple-500/20 text-purple-300 border-purple-500/30'
-    case 'penyelaras_bahagian': return 'bg-blue-500/20 text-blue-300 border-blue-500/30'
-    case 'penyelaras_jpn': return 'bg-green-500/20 text-green-300 border-green-500/30'
-    case 'penyelaras_jnn': return 'bg-teal-500/20 text-teal-300 border-teal-500/30'
-    case 'pemantau': return 'bg-slate-500/20 text-slate-300 border-slate-500/30'
-    default: return 'bg-slate-500/20 text-slate-300 border-slate-500/30'
+    case 'admin': return 'bg-bad-soft text-bad-ink border-bad/30'
+    case 'peneraju_pemeriksaan': return 'bg-brand-soft text-brand-ink border-brand/30'
+    case 'penyelaras_bahagian': return 'bg-brand-soft text-brand-ink border-brand/30'
+    case 'penyelaras_jpn': return 'bg-ok-soft text-ok-ink border-ok/30'
+    case 'penyelaras_jnn': return 'bg-brand-soft text-brand-ink border-brand/30'
+    case 'pemantau': return 'bg-sunken text-ink border-line'
+    default: return 'bg-sunken text-ink border-line'
   }
 }
 
@@ -372,306 +379,167 @@ export default function AdminUsersPage() {
   // Show loading if either auth is loading or data is loading
   if (authLoading || isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-6"></div>
-          <p className="text-slate-300 text-lg">
-            {authLoading ? 'Mengesahkan pengguna...' : 'Memuatkan pengurusan pengguna...'}
-          </p>
-        </div>
-      </div>
+      <PageContainer>
+        <Skeleton className="h-7 w-64" />
+        <Skeleton className="mt-2 h-4 w-80" />
+        <Skeleton className="mt-6 h-96 rounded-xl" />
+        <p className="mt-4 flex items-center gap-2 text-[0.8125rem] text-ink-muted">
+          <Spinner /> {authLoading ? 'Mengesahkan pengguna…' : 'Memuatkan pengurusan pengguna…'}
+        </p>
+      </PageContainer>
     )
   }
 
+  const roleTone = (role: string): 'bad' | 'brand' | 'ok' | 'neutral' =>
+    role === 'admin' ? 'bad' : role === 'penyelaras_jpn' ? 'ok' : role === 'pemantau' ? 'neutral' : 'brand'
+  const iconBtn = 'size-8'
+
   return (
-    <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto px-6 py-12">
-        <div className="mb-8">
-          <h1 className="cloudpeak-title">Pengurusan Pengguna</h1>
-          <p className="mt-3 text-slate-300 text-lg">Urus akaun pengguna sistem STRiKe</p>
-        </div>
+    <PageContainer>
+      <PageHeader
+        title="Semua pengguna"
+        description="Urus peranan, kata laluan dan status akaun pengguna STRiKe."
+        meta={<Badge tone="neutral" className="tabular">{users.length} pengguna</Badge>}
+      />
 
-        {/* Users Table */}
-        <div className="cloudpeak-card">
-          <div className="px-8 py-6 border-b border-slate-700/30">
-            <div className="flex justify-between items-center">
-              <h2 className="text-xl font-medium text-white">Senarai Pengguna Sistem</h2>
-              
-              {/* Search Bar */}
-              <div className="relative w-96">
-                <input
-                  type="text"
-                  placeholder="Cari pengguna (nama/emel/peranan)..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full px-4 py-2 pl-10 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-slate-400"
-                />
-                <svg
-                  className="absolute left-3 top-3 h-5 w-5 text-slate-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </div>
-            </div>
-            
-            {/* Results count */}
-            <div className="mt-4 text-sm text-slate-400">
-              Menunjukkan {paginatedUsers.length} daripada {filteredUsers.length} pengguna
-              {searchQuery && ` (ditapis daripada ${users.length} jumlah pengguna)`}
-            </div>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-700/30">
-              <thead className="bg-slate-800/30">
+      {/* Users Table */}
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-3">
+          <p className="text-[0.8125rem] text-ink-muted tabular">
+            Menunjukkan {paginatedUsers.length} daripada {filteredUsers.length} pengguna
+            {searchQuery && ` (ditapis daripada ${users.length})`}
+          </p>
+          <Input
+            aria-label="Cari pengguna"
+            icon={<Search />}
+            placeholder="Cari nama, emel, peranan, unit…"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="h-10 w-full sm:w-96"
+          />
+        </div>
+        <div className="overflow-x-auto border-t border-line">
+          <table className="min-w-full text-[0.875rem]">
+            <thead className="bg-sunken/60 text-left text-xs font-medium uppercase tracking-wider text-ink-muted">
+              <tr>
+                <th className="px-5 py-3">#</th>
+                <th className="px-5 py-3">Pengguna</th>
+                <th className="px-5 py-3">Peranan</th>
+                <th className="px-5 py-3">Sektor / Bahagian / JPN</th>
+                <th className="px-5 py-3">Status</th>
+                <th className="px-5 py-3">Tarikh daftar</th>
+                <th className="px-5 py-3 text-right">Tindakan</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {paginatedUsers.length === 0 ? (
                 <tr>
-                  <th className="px-6 py-4 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                    #
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                    Pengguna
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                    Peranan
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                    Sektor/Bahagian/JPN
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                    Tarikh Daftar
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                    Tindakan
-                  </th>
+                  <td colSpan={7} className="p-5">
+                    <EmptyState
+                      icon={searchQuery ? <Search /> : <Users />}
+                      title={searchQuery ? `Tiada pengguna dijumpai untuk "${searchQuery}"` : 'Tiada pengguna dalam sistem'}
+                    />
+                  </td>
                 </tr>
-              </thead>
-                <tbody className="divide-y divide-slate-700/30">
-                  {paginatedUsers.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="px-6 py-12 text-center">
-                        <div className="text-slate-400">
-                          {searchQuery ? (
-                            <>
-                              <svg className="w-12 h-12 mx-auto mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                              </svg>
-                              <p>Tiada pengguna dijumpai untuk "{searchQuery}"</p>
-                            </>
-                          ) : (
-                            <>
-                              <svg className="w-12 h-12 mx-auto mb-4 opacity-50" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M12 4a4 4 0 014 4 4 4 0 01-4 4 4 4 0 01-4-4 4 4 0 014-4m0 10c4.42 0 8 1.79 8 4v2H4v-2c0-2.21 3.58-4 8-4z" />
-                              </svg>
-                              <p>Tiada pengguna dalam sistem</p>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    paginatedUsers.map((user, index) => (
-                    <tr key={user.id} className="hover:bg-slate-800/20 transition-colors">
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-400 font-mono">
-                        {startIndex + index + 1}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div>
-                          <div className="text-sm font-medium text-white">
-                            {user.name}
-                          </div>
-                          <div className="text-sm text-slate-400">
-                            {user.email}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex flex-col gap-1">
-                          <span className={`cloudpeak-badge inline-flex px-3 py-1 text-xs font-semibold rounded-full ${getRoleColor(user.role)}`}>
-                            {getRoleLabel(user.role)}
-                          </span>
-                          {!user.is_approved && user.requested_role && (
-                            <span className="text-xs text-orange-400 bg-orange-500/10 px-2 py-1 rounded border border-orange-500/30">
-                              📋 Mohon: {getRoleLabel(user.requested_role)}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-slate-300">
-                          {user.role === 'peneraju_pemeriksaan' && user.sector && (
-                            <span className="text-purple-300">{getSectorLabel(user.sector)}</span>
-                          )}
-                          {user.role === 'penyelaras_bahagian' && user.department && (
-                            <span className="text-blue-300">{user.department.name}</span>
-                          )}
-                          {(user.role === 'penyelaras_jpn' || user.role === 'penyelaras_jnn') && user.jpn && (
-                            <span className={user.role === 'penyelaras_jnn' ? 'text-teal-300' : 'text-green-300'}>
-                              {user.jpn.name}
-                              {user.role === 'penyelaras_jnn' && <span className="text-xs ml-2">(View Only)</span>}
-                            </span>
-                          )}
-                          {!user.sector && !user.department && !user.jpn && (
-                            <span className="text-slate-400">-</span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`cloudpeak-badge inline-flex px-3 py-1 text-xs font-semibold rounded-full ${
-                          user.is_active && user.is_approved
-                            ? 'bg-green-500/20 text-green-300 border-green-500/30'
-                            : 'bg-red-500/20 text-red-300 border-red-500/30'
-                        }`}>
-                          {user.is_active && user.is_approved ? 'Aktif' : 'Tidak Aktif'}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-400">
-                        {new Date(user.created_at).toLocaleDateString('ms-MY')}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                        <div className="flex space-x-2">
-                          {/* Edit Role Icon */}
-                          <button
-                            onClick={() => handleEditUser(user)}
-                            title="Edit Role"
-                            className="p-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-all transform hover:scale-110 shadow-lg"
-                          >
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                            </svg>
-                          </button>
-                          
-                          {/* Reset Password Icon */}
-                          <button
-                            onClick={() => handleResetPassword(user)}
-                            title="Reset Password"
-                            disabled={isResettingPassword}
-                            className="p-2 bg-yellow-600 hover:bg-yellow-500 text-white rounded-lg transition-all transform hover:scale-110 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-                            </svg>
-                          </button>
-                          
-                          {/* Toggle Active/Inactive Icon */}
-                          <button
-                            onClick={() => toggleUserStatus(user.id, user.is_active)}
-                            title={user.is_active ? 'Nyahaktifkan' : 'Aktifkan'}
-                            disabled={isTogglingStatus === user.id}
-                            className={`p-2 rounded-lg transition-all transform hover:scale-110 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed ${
-                              user.is_active 
-                                ? 'bg-red-600 hover:bg-red-500 text-white' 
-                                : 'bg-green-600 hover:bg-green-500 text-white'
-                            }`}
-                          >
-                            {isTogglingStatus === user.id ? (
-                              <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                              </svg>
-                            ) : user.is_active ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-            
-            {/* Pagination Controls */}
-            {filteredUsers.length > itemsPerPage && (
-              <div className="px-8 py-6 border-t border-slate-700/30">
-                <div className="flex items-center justify-between">
-                  <div className="text-sm text-slate-400">
-                    Halaman {currentPage} daripada {totalPages}
-                  </div>
-                  
-                  <div className="flex space-x-2">
-                    <button
-                      onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                      disabled={currentPage === 1}
-                      className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      ← Sebelum
-                    </button>
-                    
-                    {/* Page numbers */}
-                    <div className="flex space-x-1">
-                      {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => {
-                        // Show first page, last page, current page, and pages around current
-                        if (
-                          page === 1 ||
-                          page === totalPages ||
-                          (page >= currentPage - 1 && page <= currentPage + 1)
-                        ) {
-                          return (
-                            <button
-                              key={page}
-                              onClick={() => setCurrentPage(page)}
-                              className={`px-4 py-2 rounded-lg transition-all ${
-                                currentPage === page
-                                  ? 'bg-blue-600 text-white'
-                                  : 'bg-slate-700 hover:bg-slate-600 text-white'
-                              }`}
-                            >
-                              {page}
-                            </button>
-                          )
-                        } else if (
-                          page === currentPage - 2 ||
-                          page === currentPage + 2
-                        ) {
-                          return <span key={page} className="px-2 py-2 text-slate-400">...</span>
-                        }
-                        return null
-                      })}
-                    </div>
-                    
-                    <button
-                      onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                      disabled={currentPage === totalPages}
-                      className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      Seterusnya →
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
+              ) : (
+                paginatedUsers.map((user, index) => (
+                  <tr key={user.id} className="transition-colors hover:bg-sunken/50">
+                    <td className="tabular whitespace-nowrap px-5 py-3 text-ink-faint">{startIndex + index + 1}</td>
+                    <td className="whitespace-nowrap px-5 py-3">
+                      <div className="font-medium text-ink">{user.name}</div>
+                      <div className="text-[0.8125rem] text-ink-muted">{user.email}</div>
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3">
+                      <div className="flex flex-col items-start gap-1">
+                        <Badge tone={roleTone(user.role)}>{getRoleLabel(user.role)}</Badge>
+                        {!user.is_approved && user.requested_role && (
+                          <Badge tone="warn">Mohon: {getRoleLabel(user.requested_role)}</Badge>
+                        )}
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3 text-ink">
+                      {user.role === 'peneraju_pemeriksaan' && user.sector && getSectorLabel(user.sector)}
+                      {user.role === 'penyelaras_bahagian' && user.department && user.department.name}
+                      {(user.role === 'penyelaras_jpn' || user.role === 'penyelaras_jnn') && user.jpn && (
+                        <>
+                          {user.jpn.name}
+                          {user.role === 'penyelaras_jnn' && <span className="ml-2 text-xs text-ink-muted">(lihat sahaja)</span>}
+                        </>
+                      )}
+                      {!user.sector && !user.department && !user.jpn && <span className="text-ink-faint">—</span>}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3">
+                      <Badge tone={user.is_active && user.is_approved ? 'ok' : 'bad'} dot>
+                        {user.is_active && user.is_approved ? 'Aktif' : 'Tidak aktif'}
+                      </Badge>
+                    </td>
+                    <td className="tabular whitespace-nowrap px-5 py-3 text-ink-muted">
+                      {new Date(user.created_at).toLocaleDateString('ms-MY')}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3">
+                      <div className="flex justify-end gap-1">
+                        {/* Edit Role Icon */}
+                        <Button variant="ghost" size="icon" className={iconBtn} onClick={() => handleEditUser(user)} title="Edit peranan" aria-label={`Edit peranan ${user.name}`}>
+                          <Pencil aria-hidden="true" />
+                        </Button>
+                        {/* Reset Password Icon */}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className={`${iconBtn} hover:bg-warn-soft hover:text-warn-ink`}
+                          onClick={() => handleResetPassword(user)}
+                          disabled={isResettingPassword}
+                          title="Tetapkan semula kata laluan"
+                          aria-label={`Tetapkan semula kata laluan ${user.name}`}
+                        >
+                          <KeyRound aria-hidden="true" />
+                        </Button>
+                        {/* Toggle Active/Inactive Icon */}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className={`${iconBtn} ${user.is_active ? 'hover:bg-bad-soft hover:text-bad-ink' : 'hover:bg-ok-soft hover:text-ok-ink'}`}
+                          onClick={() => toggleUserStatus(user.id, user.is_active)}
+                          disabled={isTogglingStatus === user.id}
+                          title={user.is_active ? 'Nyahaktifkan' : 'Aktifkan'}
+                          aria-label={`${user.is_active ? 'Nyahaktifkan' : 'Aktifkan'} ${user.name}`}
+                        >
+                          {isTogglingStatus === user.id ? <Spinner /> : user.is_active ? <Ban aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
 
-        {/* Edit User Modal */}
-        {editingUser && (
-          <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
-            <div className="cloudpeak-card p-8 max-w-lg w-full mx-4 shadow-2xl">
-              <h3 className="text-xl font-semibold mb-6 text-white">
-                Edit Pengguna: {editingUser.name}
-              </h3>
-              
+        {/* Pagination Controls */}
+        {filteredUsers.length > itemsPerPage && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
+            <span className="text-xs text-ink-muted tabular">Halaman {currentPage} daripada {totalPages}</span>
+            <Pager page={currentPage} total={totalPages} onChange={setCurrentPage} />
+          </div>
+        )}
+      </Card>
+
+      {/* Edit User Modal */}
+      {editingUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="edit-user-title">
+          <button type="button" aria-label="Tutup" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => !isUpdating && handleCancelEdit()} />
+          <div className="relative w-full max-w-lg rounded-2xl border border-line bg-raised p-6 shadow-2xl">
+            <h3 id="edit-user-title" className="text-lg font-semibold text-ink">Edit pengguna</h3>
+            <p className="mt-0.5 text-[0.8125rem] text-ink-muted">{editingUser.name}</p>
+
+            <div className="mt-5 space-y-4">
               {/* Role Selection */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-white mb-3">
-                  Peranan
-                </label>
-                <select
-                  className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
+              <Field label="Peranan" htmlFor="edit-role">
+                <Select
+                  id="edit-role"
                   value={formData.role}
-                  onChange={(e) => setFormData(prev => ({ 
-                    ...prev, 
+                  onChange={(e) => setFormData(prev => ({
+                    ...prev,
                     role: e.target.value,
                     // Reset other fields when role changes
                     sector: '',
@@ -683,209 +551,127 @@ export default function AdminUsersPage() {
                   {roleOptions.map(role => (
                     <option key={role.value} value={role.value}>{role.label}</option>
                   ))}
-                </select>
-              </div>
+                </Select>
+              </Field>
 
               {/* Sector Selection for Peneraju */}
               {formData.role === 'peneraju_pemeriksaan' && (
-                <div className="mb-6">
-                  <label className="block text-sm font-medium text-white mb-3">
-                    Sektor
-                  </label>
-                  <select
-                    className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                    value={formData.sector}
-                    onChange={(e) => setFormData(prev => ({ ...prev, sector: e.target.value }))}
-                  >
+                <Field label="Sektor" htmlFor="edit-sector">
+                  <Select id="edit-sector" value={formData.sector} onChange={(e) => setFormData(prev => ({ ...prev, sector: e.target.value }))}>
                     <option value="">Pilih Sektor</option>
                     {sectorOptions.map(sector => (
                       <option key={sector.value} value={sector.value}>{sector.label}</option>
                     ))}
-                  </select>
-                </div>
+                  </Select>
+                </Field>
               )}
 
               {/* Department Selection for Penyelaras Bahagian */}
               {formData.role === 'penyelaras_bahagian' && (
-                <div className="mb-6">
-                  <label className="block text-sm font-medium text-white mb-3">
-                    Bahagian
-                  </label>
-                  <select
-                    className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                    value={formData.department_id}
-                    onChange={(e) => setFormData(prev => ({ ...prev, department_id: e.target.value }))}
-                  >
+                <Field label="Bahagian" htmlFor="edit-dept">
+                  <Select id="edit-dept" value={formData.department_id} onChange={(e) => setFormData(prev => ({ ...prev, department_id: e.target.value }))}>
                     <option value="">Pilih Bahagian</option>
                     {departments.map(dept => (
                       <option key={dept.id} value={dept.id}>{dept.name} ({dept.code})</option>
                     ))}
-                  </select>
-                </div>
+                  </Select>
+                </Field>
               )}
 
               {/* JPN Selection for Penyelaras JPN and Penyelaras JNN */}
               {(formData.role === 'penyelaras_jpn' || formData.role === 'penyelaras_jnn') && (
-                <div className="mb-6">
-                  <label className="block text-sm font-medium text-white mb-3">
-                    JPN
-                  </label>
-                  <select
-                    className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                    value={formData.jpn_id}
-                    onChange={(e) => setFormData(prev => ({ ...prev, jpn_id: e.target.value }))}
-                  >
+                <Field
+                  label="JPN"
+                  htmlFor="edit-jpn"
+                  hint={formData.role === 'penyelaras_jnn' ? 'Penyelaras JNN mempunyai akses lihat sahaja (read-only).' : undefined}
+                >
+                  <Select id="edit-jpn" value={formData.jpn_id} onChange={(e) => setFormData(prev => ({ ...prev, jpn_id: e.target.value }))}>
                     <option value="">Pilih JPN</option>
                     {jpnList.map(jpn => (
                       <option key={jpn.id} value={jpn.id}>{jpn.name} ({jpn.state})</option>
                     ))}
-                  </select>
-                  {formData.role === 'penyelaras_jnn' && (
-                    <p className="mt-2 text-xs text-teal-400">
-                      ℹ️ Penyelaras JNN mempunyai akses VIEW SAHAJA (read-only)
-                    </p>
-                  )}
-                </div>
+                  </Select>
+                </Field>
               )}
+            </div>
 
-              <div className="flex justify-end space-x-4">
-                <button
-                  type="button"
-                  onClick={handleCancelEdit}
-                  disabled={isUpdating}
-                  className="px-6 py-3 bg-slate-600 hover:bg-slate-500 text-white rounded-lg transition-all transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  onClick={handleUpdateUser}
-                  disabled={isUpdating || !formData.role || 
-                    (formData.role === 'peneraju_pemeriksaan' && !formData.sector) ||
-                    (formData.role === 'penyelaras_bahagian' && !formData.department_id) ||
-                    ((formData.role === 'penyelaras_jpn' || formData.role === 'penyelaras_jnn') && !formData.jpn_id)
+            <div className="mt-6 flex justify-end gap-2 border-t border-line pt-4">
+              <Button variant="secondary" onClick={handleCancelEdit} disabled={isUpdating}>Batal</Button>
+              <Button
+                onClick={handleUpdateUser}
+                disabled={isUpdating || !formData.role ||
+                  (formData.role === 'peneraju_pemeriksaan' && !formData.sector) ||
+                  (formData.role === 'penyelaras_bahagian' && !formData.department_id) ||
+                  ((formData.role === 'penyelaras_jpn' || formData.role === 'penyelaras_jnn') && !formData.jpn_id)
+                }
+              >
+                {isUpdating ? <><Spinner /> Mengemas kini…</> : 'Kemas kini'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Password Reset Modal */}
+      {showPasswordModal && resetPasswordUser && temporaryPassword && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="pw-title">
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" aria-hidden="true" />
+          <div className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-raised shadow-2xl">
+            {/* Header */}
+            <div className="flex items-center gap-3 border-b border-line bg-warn-soft px-6 py-5">
+              <div className="flex size-10 items-center justify-center rounded-xl bg-warn/20 text-warn-ink">
+                <KeyRound className="size-5" aria-hidden="true" />
+              </div>
+              <div>
+                <h3 id="pw-title" className="text-lg font-semibold text-ink">Kata laluan baharu</h3>
+                <p className="text-[0.8125rem] text-warn-ink">Kata laluan telah berjaya ditetapkan semula</p>
+              </div>
+            </div>
+
+            <div className="space-y-4 p-6">
+              {/* User Info */}
+              <div className="rounded-lg border border-line bg-sunken p-3.5">
+                <p className="font-medium text-ink">{resetPasswordUser.name}</p>
+                <p className="text-[0.8125rem] text-ink-muted">{resetPasswordUser.email}</p>
+              </div>
+
+              {/* Temporary Password Display */}
+              <Field label="Kata laluan sementara" htmlFor="temp-pw" hint="Klik butang untuk salin kata laluan.">
+                <Input
+                  id="temp-pw"
+                  value={temporaryPassword}
+                  readOnly
+                  className="h-12 border-warn/50 font-mono [&_input]:font-mono [&_input]:text-lg [&_input]:tracking-wider [&_input]:text-warn-ink"
+                  trailing={
+                    <Button size="sm" variant="secondary" onClick={copyPasswordToClipboard} title="Salin ke papan klip">
+                      <Copy aria-hidden="true" /> Salin
+                    </Button>
                   }
-                  className="px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-all transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg"
-                >
-                  {isUpdating ? 'Mengemas kini...' : 'Kemas kini'}
-                </button>
+                />
+              </Field>
+
+              {/* Important Notice */}
+              <Alert tone="bad" title="Penting">
+                <ul className="mt-1 list-inside list-disc space-y-0.5">
+                  <li>Kata laluan ini hanya dipaparkan SEKALI sahaja</li>
+                  <li>Emel telah dihantar kepada pengguna dengan kata laluan yang sama</li>
+                  <li>Pengguna MESTI menukar kata laluan selepas log masuk pertama</li>
+                  <li>Simpan kata laluan ini dengan selamat jika pengguna memerlukannya</li>
+                </ul>
+              </Alert>
+
+              {/* Email Confirmation */}
+              <Alert tone="ok">
+                Emel pengesahan telah dihantar ke <span className="font-semibold">{resetPasswordUser.email}</span>
+              </Alert>
+
+              <div className="flex justify-end">
+                <Button onClick={handleClosePasswordModal}>Tutup</Button>
               </div>
             </div>
           </div>
-        )}
-
-        {/* Password Reset Modal */}
-        {showPasswordModal && resetPasswordUser && temporaryPassword && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-slate-800 rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-700">
-              {/* Header */}
-              <div className="bg-gradient-to-r from-yellow-600 to-orange-600 px-8 py-6 rounded-t-2xl">
-                <div className="flex items-center space-x-3">
-                  <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm">
-                    <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <h3 className="text-2xl font-bold text-white">Kata Laluan Baharu</h3>
-                    <p className="text-yellow-100 text-sm mt-1">Password telah berjaya ditetapkan semula</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Content */}
-              <div className="p-8">
-                {/* User Info */}
-                <div className="bg-slate-700/30 border border-slate-600 rounded-lg p-4 mb-6">
-                  <div className="flex items-center space-x-3">
-                    <div className="bg-blue-500/20 p-2 rounded-lg">
-                      <svg className="w-6 h-6 text-blue-400" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M12 4a4 4 0 014 4 4 4 0 01-4 4 4 4 0 01-4-4 4 4 0 014-4m0 10c4.42 0 8 1.79 8 4v2H4v-2c0-2.21 3.58-4 8-4z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <p className="text-white font-semibold">{resetPasswordUser.name}</p>
-                      <p className="text-slate-400 text-sm">{resetPasswordUser.email}</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Temporary Password Display */}
-                <div className="mb-6">
-                  <label className="block text-sm font-medium text-slate-300 mb-3">
-                    Kata Laluan Sementara
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={temporaryPassword}
-                      readOnly
-                      className="w-full px-4 py-4 bg-slate-900 border-2 border-yellow-500/50 rounded-lg text-yellow-400 font-mono text-lg tracking-wider focus:outline-none focus:border-yellow-500 pr-12"
-                    />
-                    <button
-                      onClick={copyPasswordToClipboard}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 p-2 bg-yellow-600 hover:bg-yellow-500 text-white rounded-lg transition-all"
-                      title="Salin ke Clipboard"
-                    >
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                      </svg>
-                    </button>
-                  </div>
-                  <p className="mt-2 text-xs text-slate-400 flex items-center space-x-1">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span>Klik butang untuk salin password</span>
-                  </p>
-                </div>
-
-                {/* Important Notice */}
-                <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4 mb-6">
-                  <div className="flex space-x-3">
-                    <div className="flex-shrink-0">
-                      <svg className="w-6 h-6 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <h4 className="text-red-400 font-semibold mb-2">Penting!</h4>
-                      <ul className="text-sm text-red-300 space-y-1">
-                        <li>• Kata laluan ini hanya dipaparkan SEKALI sahaja</li>
-                        <li>• Emel telah dihantar ke pengguna dengan kata laluan yang sama</li>
-                        <li>• Pengguna MESTI menukar password selepas log masuk pertama</li>
-                        <li>• Simpan password ini dengan selamat jika pengguna memerlukannya</li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Email Confirmation */}
-                <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4 mb-6">
-                  <div className="flex items-center space-x-3">
-                    <svg className="w-6 h-6 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                    </svg>
-                    <p className="text-green-300 text-sm">
-                      ✅ Emel pengesahan telah dihantar ke <span className="font-semibold">{resetPasswordUser.email}</span>
-                    </p>
-                  </div>
-                </div>
-
-                {/* Close Button */}
-                <div className="flex justify-end">
-                  <button
-                    onClick={handleClosePasswordModal}
-                    className="px-8 py-3 bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white rounded-lg transition-all transform hover:scale-105 shadow-lg font-semibold"
-                  >
-                    Tutup
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </PageContainer>
   )
 }

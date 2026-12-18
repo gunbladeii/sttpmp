@@ -5,6 +5,12 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuthSimple'
 import { supabase } from '@/lib/supabase'
 import DashboardHeader from '@/components/DashboardHeader'
+import { ArrowLeft, Search, Send, X } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardBody } from '@/components/ui/card'
+import { Alert, Field, Input, Select, Spinner } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/ui/page'
 
 interface Department {
   id: string
@@ -27,6 +33,21 @@ interface Pemeriksaan {
 interface JenisPemeriksaan {
   KodPemeriksaan: string
   Pemeriksaan: string
+}
+
+function Step({ n, title, hint, children }: { n: number; title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <Card>
+      <div className="flex items-start gap-3 px-5 pt-4 pb-3">
+        <span className="tabular flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-xs font-semibold text-brand-ink ring-1 ring-brand/30">{n}</span>
+        <div>
+          <h2 className="text-[0.9375rem] font-semibold text-ink">{title}</h2>
+          {hint && <p className="mt-0.5 text-xs text-ink-muted">{hint}</p>}
+        </div>
+      </div>
+      <CardBody className="space-y-4">{children}</CardBody>
+    </Card>
+  )
 }
 
 export default function CreateSyorPage() {
@@ -406,51 +427,93 @@ export default function CreateSyorPage() {
     }))
   }
 
+  const picker = (opts: {
+    label: string
+    count: number
+    search: string
+    setSearch: (v: string) => void
+    disabled: boolean
+    empty: string
+    items: { id: string; label: string; checked: boolean; toggle: () => void }[]
+  }) => (
+    <div className={`overflow-hidden rounded-xl border border-line-strong bg-sunken/60 ${opts.disabled ? 'opacity-60' : ''}`}>
+      <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2.5">
+        <span className="text-[0.8125rem] font-medium text-ink">{opts.label}</span>
+        {opts.count > 0 && <Badge tone="brand" className="tabular">{opts.count} dipilih</Badge>}
+      </div>
+      <div className="border-b border-line p-2">
+        <Input
+          aria-label={`Cari ${opts.label}`}
+          icon={<Search />}
+          value={opts.search}
+          onChange={(e) => opts.setSearch(e.target.value)}
+          placeholder={`Cari ${opts.label.toLowerCase()}…`}
+          disabled={opts.disabled}
+          className="h-9 bg-panel"
+          trailing={opts.search ? (
+            <button type="button" onClick={() => opts.setSearch('')} className="rounded p-1 text-ink-muted hover:text-ink" aria-label="Kosongkan carian">
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          ) : undefined}
+        />
+      </div>
+      <div className="max-h-56 space-y-0.5 overflow-y-auto p-2">
+        {opts.items.length === 0 ? (
+          <p className="px-2 py-3 text-[0.8125rem] text-ink-muted">{opts.empty}</p>
+        ) : (
+          opts.items.map((it) => (
+            <label
+              key={it.id}
+              className={`flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-[0.8125rem] transition-colors hover:bg-panel ${
+                it.checked ? 'bg-brand-soft/60 text-ink' : 'text-ink'
+              } ${opts.disabled ? 'cursor-not-allowed' : ''}`}
+            >
+              <input
+                type="checkbox"
+                checked={it.checked}
+                onChange={it.toggle}
+                disabled={opts.disabled}
+                className="size-4 rounded border-line-strong accent-[var(--brand)] disabled:cursor-not-allowed"
+              />
+              <span className={opts.disabled ? 'text-ink-faint' : ''}>{it.label}</span>
+            </label>
+          ))
+        )}
+      </div>
+    </div>
+  )
+
+  const fieldBox = 'w-full rounded-lg border border-line-strong bg-sunken px-3 text-[0.9375rem] text-ink placeholder:text-ink-faint outline-none transition-colors focus:border-brand focus:ring-[3px] focus:ring-brand-soft'
+
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-clip">
       <DashboardHeader />
-      <div className="max-w-7xl mx-auto px-6 py-12">
-        <div className="mb-6">
-          <button
-            onClick={() => router.back()}
-            className="text-blue-400 hover:text-blue-300 flex items-center gap-2 transition-colors"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-            Kembali ke Senarai Syor
-          </button>
-        </div>
+      <PageContainer className="max-w-4xl">
+        <button
+          type="button"
+          onClick={() => router.back()}
+          className="mb-4 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-ink-muted transition-colors hover:text-ink"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Kembali ke senarai syor
+        </button>
 
-        <div className="mb-8">
-          <h1 className="cloudpeak-title">Cipta Perakuan Menteri Baharu</h1>
-          <p className="mt-3 text-slate-300 text-lg">Cipta Perakuan Menteri untuk bahagian atau JPN</p>
-        </div>
+        <PageHeader
+          title="Cipta Perakuan Menteri baharu"
+          description="Cipta Perakuan Menteri dan tugaskan kepada Bahagian atau JPN."
+          meta={<Badge tone="neutral" className="tabular">Tarikh syor: {new Date().toLocaleDateString('ms-MY')}</Badge>}
+        />
 
-        <div className="cloudpeak-card">
-          <div className="px-4 sm:px-6 md:px-8 py-4 sm:py-5 md:py-6 border-b border-slate-700 border-opacity-30">
-            <h2 className="text-xl font-medium text-white">Maklumat Perakuan Menteri</h2>
-          </div>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {error && <Alert tone="bad">{error}</Alert>}
+          {success && <Alert tone="ok">{success}</Alert>}
 
-          <form onSubmit={handleSubmit} className="p-4 sm:p-6 md:p-8 space-y-6 sm:space-y-8">
-            {error && (
-              <div className="bg-red-500 bg-opacity-20 border border-red-500 border-opacity-30 text-red-300 px-6 py-4 rounded-lg">
-                <p className="text-sm">{error}</p>
-              </div>
-            )}
-            
-            {success && (
-              <div className="bg-green-500 bg-opacity-20 border border-green-500 border-opacity-30 text-green-300 px-6 py-4 rounded-lg">
-                <p className="text-sm">{success}</p>
-              </div>
-            )}
-
+          <Step n={1} title="Pemeriksaan" hint={`Senarai pemeriksaan tahun ${new Date().getFullYear()} dan ${new Date().getFullYear() - 1} daripada sistem KPM`}>
             <div className="relative" ref={dropdownRef}>
-              <label className="block text-sm font-medium text-slate-300 mb-3">
-                Tajuk Pemeriksaan <span className="text-red-400">*</span>
-              </label>
-              <div className="relative">
-                <input
+              <Field label={<>Tajuk pemeriksaan <span className="text-bad-ink">*</span></>} htmlFor="cs-pemeriksaan">
+                <Input
+                  id="cs-pemeriksaan"
+                  icon={<Search />}
                   type="text"
                   value={pemeriksaanSearch}
                   onChange={(e) => {
@@ -458,301 +521,122 @@ export default function CreateSyorPage() {
                     setShowPemeriksaanDropdown(true)
                   }}
                   onFocus={() => setShowPemeriksaanDropdown(true)}
-                  className="w-full px-4 py-3 border border-slate-600 bg-slate-800 bg-opacity-50 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                  placeholder="Cari nama pemeriksaan..."
+                  placeholder="Cari nama pemeriksaan…"
+                  autoComplete="off"
                   required
                 />
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                  </svg>
-                </div>
-              </div>
-              
+              </Field>
+
               {showPemeriksaanDropdown && filteredPemeriksaan.length > 0 && (
-                <div className="absolute z-50 w-full mt-2 bg-slate-800 border border-slate-600 rounded-lg shadow-xl max-h-64 overflow-y-auto">
+                <div className="absolute z-40 mt-1.5 max-h-64 w-full overflow-y-auto rounded-xl border border-line bg-raised shadow-2xl">
                   {filteredPemeriksaan.map((item, index) => (
                     <button
                       key={index}
                       type="button"
                       onClick={() => handlePemeriksaanSelect(item)}
-                      className="w-full text-left px-4 py-3 hover:bg-slate-700 transition-colors text-white border-b border-slate-700 last:border-b-0"
+                      className="block w-full border-b border-line px-4 py-2.5 text-left transition-colors last:border-b-0 hover:bg-sunken"
                     >
-                      <div className="font-medium">{item.NamaPemeriksaan}</div>
-                      <div className="text-xs text-slate-400 mt-1">Tahun: {item.Tahun}</div>
+                      <div className="text-[0.875rem] font-medium text-ink">{item.NamaPemeriksaan}</div>
+                      <div className="mt-0.5 text-xs text-ink-muted">Tahun: {item.Tahun}</div>
                     </button>
                   ))}
                 </div>
               )}
-              
+
               {showPemeriksaanDropdown && filteredPemeriksaan.length === 0 && pemeriksaanSearch && (
-                <div className="absolute z-50 w-full mt-2 bg-slate-800 border border-slate-600 rounded-lg shadow-xl p-4">
-                  <p className="text-slate-400 text-sm">Tiada pemeriksaan dijumpai untuk &quot;{pemeriksaanSearch}&quot;</p>
+                <div className="absolute z-40 mt-1.5 w-full rounded-xl border border-line bg-raised p-3 text-[0.8125rem] text-ink-muted shadow-2xl">
+                  Tiada pemeriksaan dijumpai untuk &quot;{pemeriksaanSearch}&quot;
                 </div>
               )}
-              
-              <p className="text-xs text-slate-400 mt-2">
-                📋 Senarai pemeriksaan untuk tahun {new Date().getFullYear()} dan {new Date().getFullYear() - 1} dari sistem MOE
-              </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <div>
-                <label className="block text-sm font-medium text-slate-300 mb-3">
-                  Nama Bahagian {formData.assigned_to_departments.length > 0 && (
-                    <span className="text-blue-400 ml-2">({formData.assigned_to_departments.length} dipilih)</span>
-                  )}
-                </label>
-                <div className="border border-slate-600 bg-slate-800 bg-opacity-50 rounded-lg overflow-hidden">
-                  {/* Search input */}
-                  <div className="p-3 border-b border-slate-600 bg-slate-900 bg-opacity-30">
-                    <div className="relative">
-                      <input
-                        type="text"
-                        value={departmentSearch}
-                        onChange={(e) => setDepartmentSearch(e.target.value)}
-                        placeholder="🔍 Cari bahagian..."
-                        disabled={formData.assigned_to_jpns.length > 0}
-                        className="w-full px-3 py-2 text-sm bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                      />
-                      {departmentSearch && (
-                        <button
-                          type="button"
-                          onClick={() => setDepartmentSearch('')}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                          </svg>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  
-                  {/* Checkbox list */}
-                  <div className="max-h-56 overflow-y-auto p-4 space-y-2">
-                    {filteredDepartments.length === 0 ? (
-                      <p className="text-slate-400 text-sm">
-                        {departmentSearch ? `Tiada bahagian dijumpai untuk "${departmentSearch}"` : 'Tiada bahagian tersedia'}
-                      </p>
-                    ) : (
-                      filteredDepartments.map((dept) => (
-                        <label 
-                          key={dept.id} 
-                          className="flex items-center gap-3 p-2 hover:bg-slate-700 rounded-lg cursor-pointer transition-colors"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={formData.assigned_to_departments.includes(dept.id)}
-                            onChange={() => handleDepartmentToggle(dept.id)}
-                            disabled={formData.assigned_to_jpns.length > 0}
-                            className="w-4 h-4 text-blue-500 bg-slate-700 border-slate-500 rounded focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                          />
-                          <span className={`text-sm ${formData.assigned_to_jpns.length > 0 ? 'text-slate-500' : 'text-white'}`}>
-                            {dept.name} ({dept.code})
-                          </span>
-                        </label>
-                      ))
-                    )}
-                  </div>
-                </div>
+            <Field label="Jenis pemeriksaan" htmlFor="cs-jenis" hint="Diisi automatik berdasarkan tajuk pemeriksaan yang dipilih.">
+              <div id="cs-jenis" className="flex h-11 items-center rounded-lg border border-line bg-sunken/50 px-3 text-[0.9375rem] text-ink">
+                {selectedJenisPemeriksaan || <span className="text-ink-faint">Pilih tajuk pemeriksaan dahulu…</span>}
               </div>
+            </Field>
+          </Step>
 
-              <div>
-                <label className="block text-sm font-medium text-slate-300 mb-3">
-                  Nama JPN {formData.assigned_to_jpns.length > 0 && (
-                    <span className="text-blue-400 ml-2">({formData.assigned_to_jpns.length} dipilih)</span>
-                  )}
-                </label>
-                <div className="border border-slate-600 bg-slate-800 bg-opacity-50 rounded-lg overflow-hidden">
-                  {/* Search input */}
-                  <div className="p-3 border-b border-slate-600 bg-slate-900 bg-opacity-30">
-                    <div className="relative">
-                      <input
-                        type="text"
-                        value={jpnSearch}
-                        onChange={(e) => setJpnSearch(e.target.value)}
-                        placeholder="🔍 Cari JPN..."
-                        disabled={formData.assigned_to_departments.length > 0}
-                        className="w-full px-3 py-2 text-sm bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                      />
-                      {jpnSearch && (
-                        <button
-                          type="button"
-                          onClick={() => setJpnSearch('')}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                          </svg>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  
-                  {/* Checkbox list */}
-                  <div className="max-h-56 overflow-y-auto p-4 space-y-2">
-                    {filteredJpns.length === 0 ? (
-                      <p className="text-slate-400 text-sm">
-                        {jpnSearch ? `Tiada JPN dijumpai untuk "${jpnSearch}"` : 'Tiada JPN tersedia'}
-                      </p>
-                    ) : (
-                      filteredJpns.map((jpn) => (
-                        <label 
-                          key={jpn.id} 
-                          className="flex items-center gap-3 p-2 hover:bg-slate-700 rounded-lg cursor-pointer transition-colors"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={formData.assigned_to_jpns.includes(jpn.id)}
-                            onChange={() => handleJPNToggle(jpn.id)}
-                            disabled={formData.assigned_to_departments.length > 0}
-                            className="w-4 h-4 text-blue-500 bg-slate-700 border-slate-500 rounded focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                          />
-                          <span className={`text-sm ${formData.assigned_to_departments.length > 0 ? 'text-slate-500' : 'text-white'}`}>
-                            {jpn.name} ({jpn.state})
-                          </span>
-                        </label>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </div>
+          <Step n={2} title="Penerima tugasan" hint="Boleh pilih lebih daripada satu. Pilih sama ada Bahagian ATAU JPN sahaja, bukan kedua-duanya.">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {picker({
+                label: 'Bahagian',
+                count: formData.assigned_to_departments.length,
+                search: departmentSearch,
+                setSearch: setDepartmentSearch,
+                disabled: formData.assigned_to_jpns.length > 0,
+                empty: departmentSearch ? `Tiada bahagian dijumpai untuk "${departmentSearch}"` : 'Tiada bahagian tersedia',
+                items: filteredDepartments.map((dept) => ({
+                  id: dept.id,
+                  label: `${dept.name} (${dept.code})`,
+                  checked: formData.assigned_to_departments.includes(dept.id),
+                  toggle: () => handleDepartmentToggle(dept.id),
+                })),
+              })}
+              {picker({
+                label: 'JPN',
+                count: formData.assigned_to_jpns.length,
+                search: jpnSearch,
+                setSearch: setJpnSearch,
+                disabled: formData.assigned_to_departments.length > 0,
+                empty: jpnSearch ? `Tiada JPN dijumpai untuk "${jpnSearch}"` : 'Tiada JPN tersedia',
+                items: filteredJpns.map((jpn) => ({
+                  id: jpn.id,
+                  label: `${jpn.name} (${jpn.state})`,
+                  checked: formData.assigned_to_jpns.includes(jpn.id),
+                  toggle: () => handleJPNToggle(jpn.id),
+                })),
+              })}
             </div>
+          </Step>
 
-            <div className="bg-blue-500 bg-opacity-10 border border-blue-500 border-opacity-30 rounded-lg p-4 backdrop-blur-sm">
-              <div className="flex">
-                <div className="flex-shrink-0">
-                  <svg className="h-5 w-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                </div>
-                <div className="ml-3">
-                  <p className="text-sm text-blue-200 font-semibold mb-1">Nota:</p>
-                  <p className="text-sm text-blue-300">Anda boleh pilih <strong>MULTIPLE (lebih daripada satu)</strong> Bahagian atau JPN untuk Perakuan Menteri ini. Pilih sama ada Bahagian ATAU JPN sahaja, bukan kedua-duanya.</p>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-300 mb-3">
-                Syor (Perakuan Menteri) <span className="text-red-400">*</span>
-              </label>
+          <Step n={3} title="Kandungan syor">
+            <Field
+              label={<>Syor (Perakuan Menteri) <span className="text-bad-ink">*</span></>}
+              htmlFor="cs-content"
+              hint="Masukkan kandungan lengkap Perakuan Menteri yang akan dihantar kepada Bahagian/JPN yang dipilih."
+            >
               <textarea
+                id="cs-content"
                 name="syor_content"
                 value={formData.syor_content}
                 onChange={handleInputChange}
                 rows={8}
-                className="w-full px-4 py-3 border border-slate-600 bg-slate-800 bg-opacity-50 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-vertical"
-                placeholder="Masukkan kandungan lengkap Perakuan Menteri yang akan dihantar kepada bahagian/JPN yang dipilih..."
+                className={`${fieldBox} resize-y py-2.5`}
+                placeholder="Masukkan kandungan Perakuan Menteri…"
                 required
               />
-              <p className="text-xs text-slate-400 mt-2">
-                Masukkan kandungan lengkap Perakuan Menteri yang akan dihantar kepada bahagian/JPN yang dipilih.
-              </p>
-            </div>
+            </Field>
+          </Step>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <div>
-                <label className="block text-sm font-medium text-slate-300 mb-3">
-                  Keutamaan
-                </label>
-                <select
-                  name="priority"
-                  value={formData.priority}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-3 border border-slate-600 bg-slate-800 bg-opacity-50 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                >
+          <Step n={4} title="Keutamaan & tarikh">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <Field label="Keutamaan" htmlFor="cs-priority">
+                <Select id="cs-priority" name="priority" value={formData.priority} onChange={handleInputChange}>
                   <option value="rendah">Rendah</option>
                   <option value="sederhana">Sederhana</option>
                   <option value="tinggi">Tinggi</option>
                   <option value="kritikal">Kritikal</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-slate-300 mb-3">
-                  Jenis Pemeriksaan
-                </label>
-                <div className="w-full px-4 py-3 border border-slate-600 bg-slate-700 bg-opacity-50 rounded-lg text-slate-300">
-                  {selectedJenisPemeriksaan || <span className="text-slate-500">Pilih tajuk pemeriksaan dahulu...</span>}
-                </div>
-                <p className="text-xs text-slate-400 mt-2">
-                  📝 Jenis pemeriksaan akan auto-diisi berdasarkan tajuk pemeriksaan yang dipilih
-                </p>
-              </div>
+                </Select>
+              </Field>
+              <Field label={<>Tarikh akhir maklum balas <span className="text-bad-ink">*</span></>} htmlFor="cs-response">
+                <input id="cs-response" type="date" name="response_deadline" value={formData.response_deadline} onChange={handleInputChange} className={`${fieldBox} h-11`} required />
+              </Field>
+              <Field label={<>Jangkaan tarikh akhir tindakan <span className="text-bad-ink">*</span></>} htmlFor="cs-due">
+                <input id="cs-due" type="date" name="due_date" value={formData.due_date} onChange={handleInputChange} className={`${fieldBox} h-11`} required />
+              </Field>
             </div>
+          </Step>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <div>
-                <label className="block text-sm font-medium text-slate-300 mb-3">
-                  Jangkaan Tarikh Akhir Tindakan <span className="text-red-400">*</span>
-                </label>
-                <input
-                  type="date"
-                  name="due_date"
-                  value={formData.due_date}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-3 border border-slate-600 bg-slate-800 bg-opacity-50 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-slate-300 mb-3">
-                  Tarikh Akhir Maklum Balas <span className="text-red-400">*</span>
-                </label>
-                <input
-                  type="date"
-                  name="response_deadline"
-                  value={formData.response_deadline}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-3 border border-slate-600 bg-slate-800 bg-opacity-50 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="bg-yellow-500 bg-opacity-10 border border-yellow-500 border-opacity-30 rounded-lg p-4 backdrop-blur-sm">
-              <div className="flex">
-                <div className="flex-shrink-0">
-                  <svg className="h-5 w-5 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                  </svg>
-                </div>
-                <div className="ml-3">
-                  <p className="text-sm text-yellow-200 font-semibold">Tarikh Syor:</p>
-                  <p className="text-sm text-yellow-300">{new Date().toLocaleDateString('ms-MY')} (Hari ini)</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end space-x-4 pt-8 border-t border-slate-700 border-opacity-30">
-              <button
-                type="button"
-                onClick={() => router.back()}
-                className="px-6 py-3 border border-slate-600 text-slate-300 rounded-lg hover:bg-slate-700 hover:bg-opacity-30 transition-all transform hover:scale-105"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                disabled={loading}
-                className="cloudpeak-button px-6 sm:px-8 py-2.5 sm:py-3 rounded-lg transition-all transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none text-sm sm:text-base"
-              >
-                {loading ? (
-                  <div className="flex items-center">
-                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-3"></div>
-                    Mencipta...
-                  </div>
-                ) : (
-                  'Cipta Perakuan Menteri'
-                )}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
+          {/* Sticky action bar */}
+          <div className="sticky bottom-0 z-10 -mx-4 flex justify-end gap-2 border-t border-line bg-canvas/80 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+            <Button variant="secondary" onClick={() => router.back()}>Batal</Button>
+            <Button type="submit" disabled={loading} className="shadow-[0_8px_24px_-8px_rgba(107,91,240,0.7)]">
+              {loading ? <><Spinner /> Mencipta…</> : <><Send aria-hidden="true" /> Cipta Perakuan Menteri</>}
+            </Button>
+          </div>
+        </form>
+      </PageContainer>
     </div>
   )
 }

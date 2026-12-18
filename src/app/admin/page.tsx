@@ -5,6 +5,13 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuthSimple'
 import DashboardHeader from '@/components/DashboardHeader'
 import { supabase } from '@/lib/supabase'
+import { Check, ShieldPlus, UserCheck, Users } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardBody, CardHeader } from '@/components/ui/card'
+import { Alert, Field, Select, Spinner } from '@/components/ui/field'
+import { EmptyState, PageContainer, PageHeader, Skeleton } from '@/components/ui/page'
+import { StatTile } from '@/components/ui/stat-tile'
 
 interface RegistrationRequest {
   id: string
@@ -245,12 +252,15 @@ export default function AdminManagementPage() {
 
   if (loading || isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-6"></div>
-          <p className="text-slate-300 text-lg">Memuatkan panel pentadbir...</p>
+      <PageContainer>
+        <Skeleton className="h-7 w-64" />
+        <Skeleton className="mt-2 h-4 w-80" />
+        <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[92px] rounded-xl" />)}
         </div>
-      </div>
+        <Skeleton className="mt-6 h-64 rounded-xl" />
+        <p className="mt-4 flex items-center gap-2 text-[0.8125rem] text-ink-muted"><Spinner /> Memuatkan panel pentadbir…</p>
+      </PageContainer>
     )
   }
 
@@ -258,307 +268,191 @@ export default function AdminManagementPage() {
     return null
   }
 
-  return (
-    <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto px-6 py-12">
-        <div className="mb-8">
-          <h1 className="cloudpeak-title">Pengurusan Pentadbir</h1>
-          <p className="mt-3 text-slate-300 text-lg">Urusan pendaftaran pengguna dan akses sistem</p>
-        </div>
+  const maxWaiting = registrations.length > 0 ? Math.max(...registrations.map(r => r.days_waiting)) : 0
 
-        {error && (
-          <div className="mb-8 bg-red-500/20 border border-red-500/30 text-red-300 px-6 py-4 rounded-lg">
-            {error}
+  return (
+    <PageContainer>
+      <PageHeader
+        title="Pengurusan pengguna"
+        description="Urusan pendaftaran pengguna dan akses sistem."
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => router.push('/admin/create-admin')}>
+              <ShieldPlus aria-hidden="true" /> Cipta admin
+            </Button>
+            <Button onClick={() => router.push('/admin/users')}>
+              <Users aria-hidden="true" /> Urus semua pengguna
+            </Button>
+          </>
+        }
+      />
+
+      {error && <Alert tone="bad" className="mb-4">{error}</Alert>}
+
+      {/* Statistics Cards */}
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label="Pendaftaran tertunda" value={registrations.length} tone="brand" />
+        <StatTile label="Tempoh menunggu terlama" value={maxWaiting} aside="hari" tone={maxWaiting > 7 ? 'bad' : maxWaiting > 3 ? 'warn' : 'ok'} />
+        <StatTile
+          label="Domain dibenarkan"
+          value={registrations.filter(r => r.email.includes('@moe.gov.my') || r.email.includes('@ipgm.edu.my') || r.email.includes('@iab.moe.gov.my')).length}
+          tone="ok"
+        />
+        <StatTile label="Ada Bahagian/JPN" value={registrations.filter(r => r.department_name || r.jpn_name).length} />
+      </div>
+
+      {/* Pending Registrations Table */}
+      <Card>
+        <CardHeader title="Pendaftaran pengguna tertunda" description="Luluskan dengan menetapkan peranan dan unit, atau tolak permohonan." />
+        {registrations.length === 0 ? (
+          <CardBody>
+            <EmptyState icon={<UserCheck />} title="Tiada pendaftaran tertunda" description="Semua pendaftaran pengguna telah diuruskan." />
+          </CardBody>
+        ) : (
+          <div className="overflow-x-auto border-t border-line">
+            <table className="min-w-full text-[0.875rem]">
+              <thead className="bg-sunken/60 text-left text-xs font-medium uppercase tracking-wider text-ink-muted">
+                <tr>
+                  <th className="px-5 py-3">Pengguna</th>
+                  <th className="px-5 py-3">Organisasi</th>
+                  <th className="px-5 py-3">Menunggu</th>
+                  <th className="px-5 py-3 text-right">Tindakan</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {registrations.map((registration) => (
+                  <tr key={registration.id} className="transition-colors hover:bg-sunken/50">
+                    <td className="px-5 py-3.5">
+                      <div className="font-medium text-ink">{registration.name}</div>
+                      <div className="text-[0.8125rem] text-ink-muted">{registration.email}</div>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <div className="text-ink">{registration.department_name || registration.jpn_name || 'Tiada organisasi'}</div>
+                      <div className="text-[0.8125rem] text-ink-muted">
+                        {registration.department_name ? 'Bahagian' : registration.jpn_name ? 'JPN' : 'Individu'}
+                        {registration.requested_role && <> · dimohon: <span className="text-brand-ink">{registration.requested_role.replace(/_/g, ' ')}</span></>}
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <Badge tone={registration.days_waiting > 7 ? 'bad' : registration.days_waiting > 3 ? 'warn' : 'ok'} className="tabular">
+                        {registration.days_waiting} hari
+                      </Badge>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <div className="flex justify-end gap-2">
+                        <Button size="sm" onClick={() => handleOpenApprovalModal(registration)}>
+                          <Check aria-hidden="true" /> Luluskan
+                        </Button>
+                        <Button size="sm" variant="danger" onClick={() => handleReject(registration.id)}>
+                          Tolak
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
-
-        {/* Statistics Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-12">
-          <div className="cloudpeak-card p-8">
-            <h3 className="text-sm font-medium text-slate-400">Pendaftaran Tertunda</h3>
-            <p className="text-3xl font-bold text-blue-400">{registrations.length}</p>
-          </div>
-          <div className="cloudpeak-card p-8">
-            <h3 className="text-sm font-medium text-slate-400">Tempoh Menunggu</h3>
-            <p className="text-3xl font-bold text-orange-400">
-              {registrations.length > 0 ? Math.max(...registrations.map(r => r.days_waiting)) : 0} hari
-            </p>
-          </div>
-          <div className="cloudpeak-card p-8">
-            <h3 className="text-sm font-medium text-slate-400">Pengguna Domain Dibenarkan</h3>
-            <p className="text-3xl font-bold text-green-400">
-              {registrations.filter(r => r.email.includes('@moe.gov.my') || r.email.includes('@ipgm.edu.my') || r.email.includes('@iab.moe.gov.my')).length}
-            </p>
-          </div>
-          <div className="cloudpeak-card p-8">
-            <h3 className="text-sm font-medium text-slate-400">Bahagian/JPN</h3>
-            <p className="text-3xl font-bold text-purple-400">
-              {registrations.filter(r => r.department_name || r.jpn_name).length}
-            </p>
-          </div>
-        </div>
-
-        {/* Pending Registrations Table */}
-        <div className="cloudpeak-card">
-          <div className="px-8 py-6 border-b border-slate-700/30">
-            <h2 className="text-xl font-medium text-white">Pendaftaran Pengguna Tertunda</h2>
-          </div>
-          
-          {registrations.length === 0 ? (
-            <div className="p-12 text-center">
-              <div className="w-16 h-16 mx-auto mb-4 opacity-50">
-                <svg fill="currentColor" className="w-full h-full text-slate-400" viewBox="0 0 24 24">
-                  <path d="M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM21 9V7L15 1H5C3.89 1 3 1.89 3 3V21A2 2 0 0 0 5 23H19A2 2 0 0 0 21 21V9M19 9H14V4H5V21H19V9Z" />
-                </svg>
-              </div>
-              <p className="text-slate-400 text-lg mb-2">Tiada pendaftaran tertunda</p>
-              <p className="text-slate-500 text-sm">Semua pendaftaran pengguna telah diuruskan</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-700/30">
-                <thead className="bg-slate-800/30">
-                  <tr>
-                    <th className="px-6 py-4 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                      Butiran Pengguna
-                    </th>
-                    <th className="px-6 py-4 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                      Organisasi
-                    </th>
-                    <th className="px-6 py-4 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                      Tempoh Menunggu
-                    </th>
-                    <th className="px-6 py-4 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                      Tindakan
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-700/30">
-                  {registrations.map((registration) => (
-                    <tr key={registration.id} className="hover:bg-slate-800/20 transition-colors">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div>
-                          <div className="text-sm font-medium text-white">
-                            {registration.name}
-                          </div>
-                          <div className="text-sm text-slate-400">
-                            {registration.email}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-white">
-                          {registration.department_name || registration.jpn_name || 'Tiada organisasi'}
-                        </div>
-                        <div className="text-sm text-slate-400">
-                          {registration.department_name ? 'Bahagian' : 
-                           registration.jpn_name ? 'JPN' : 'Individu'}
-                        </div>
-                        {registration.requested_role && (
-                          <div className="text-xs text-blue-400 mt-0.5">
-                            Dimohon: {registration.requested_role.replace(/_/g, ' ')}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`cloudpeak-badge inline-flex px-3 py-1 text-xs font-semibold rounded-full ${
-                          registration.days_waiting > 7 
-                            ? 'bg-red-500/20 text-red-300 border-red-500/30' 
-                            : registration.days_waiting > 3
-                            ? 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30'
-                            : 'bg-green-500/20 text-green-300 border-green-500/30'
-                        }`}>
-                          {registration.days_waiting} hari
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                        <div className="flex space-x-3">
-                          <button
-                            onClick={() => handleOpenApprovalModal(registration)}
-                            className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm transition-all transform hover:scale-105"
-                          >
-                            Luluskan
-                          </button>
-                          <button
-                            onClick={() => handleReject(registration.id)}
-                            className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm transition-all transform hover:scale-105"
-                          >
-                            Tolak
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        {/* Quick Actions */}
-        <div className="mt-12 cloudpeak-card p-8">
-          <h2 className="text-xl font-medium text-white mb-6">Tindakan Pantas</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <button
-              onClick={() => router.push('/admin/users')}
-              className="cloudpeak-button px-6 py-3 rounded-lg transition-all transform hover:scale-105"
-            >
-              Urus Semua Pengguna
-            </button>
-            <button
-              onClick={() => router.push('/admin/create-admin')}
-              className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 rounded-lg transition-all transform hover:scale-105"
-            >
-              Cipta Pengguna Admin
-            </button>
-            <button
-              onClick={() => router.push('/dashboard')}
-              className="bg-slate-600 hover:bg-slate-500 text-white px-6 py-3 rounded-lg transition-all transform hover:scale-105"
-            >
-              Kembali ke Dashboard
-            </button>
-          </div>
-        </div>
-      </div>
+      </Card>
 
       {/* Approval Modal */}
       {selectedRequest && (
-        <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 px-4">
-          <div className="cloudpeak-card p-8 max-w-2xl w-full shadow-2xl">
-            <h3 className="text-2xl font-semibold mb-6 text-white">
-              Luluskan Pendaftaran
-            </h3>
-            
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="approve-title">
+          <button type="button" aria-label="Tutup" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => !isApproving && handleCloseApprovalModal()} />
+          <div className="relative w-full max-w-xl rounded-2xl border border-line bg-raised p-6 shadow-2xl">
+            <h3 id="approve-title" className="text-lg font-semibold text-ink">Luluskan pendaftaran</h3>
+
             {/* User Info */}
-            <div className="mb-6 bg-slate-700/50 rounded-lg p-4">
-              <h4 className="text-sm font-medium text-slate-300 mb-2">Maklumat Pengguna</h4>
-              <p className="text-white font-semibold">{selectedRequest.name}</p>
-              <p className="text-slate-400 text-sm">{selectedRequest.email}</p>
+            <div className="mt-4 rounded-lg border border-line bg-sunken p-4">
+              <p className="font-medium text-ink">{selectedRequest.name}</p>
+              <p className="text-[0.8125rem] text-ink-muted">{selectedRequest.email}</p>
               {(selectedRequest.department_name || selectedRequest.jpn_name) && (
-                <p className="text-slate-300 text-sm mt-2">
-                  {selectedRequest.department_name || selectedRequest.jpn_name}
-                </p>
+                <p className="mt-1.5 text-[0.8125rem] text-ink">{selectedRequest.department_name || selectedRequest.jpn_name}</p>
               )}
             </div>
 
-            {/* Role Selection */}
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-white mb-3">
-                Peranan <span className="text-red-400">*</span>
-              </label>
-              <select
-                className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                value={selectedRole}
-                onChange={(e) => {
-                  setSelectedRole(e.target.value)
-                  // Reset other fields when role changes
-                  setSelectedSector('')
-                  setSelectedDepartment('')
-                  setSelectedJPN('')
-                }}
-              >
-                <option value="">Pilih Peranan</option>
-                {roleOptions.map(role => (
-                  <option key={role.value} value={role.value}>{role.label}</option>
-                ))}
-              </select>
+            <div className="mt-5 space-y-4">
+              {/* Role Selection */}
+              <Field label={<>Peranan <span className="text-bad-ink">*</span></>} htmlFor="approve-role">
+                <Select
+                  id="approve-role"
+                  value={selectedRole}
+                  onChange={(e) => {
+                    setSelectedRole(e.target.value)
+                    // Reset other fields when role changes
+                    setSelectedSector('')
+                    setSelectedDepartment('')
+                    setSelectedJPN('')
+                  }}
+                >
+                  <option value="">Pilih Peranan</option>
+                  {roleOptions.map(role => (
+                    <option key={role.value} value={role.value}>{role.label}</option>
+                  ))}
+                </Select>
+              </Field>
+
+              {/* Sector Selection for Peneraju */}
+              {selectedRole === 'peneraju_pemeriksaan' && (
+                <Field label={<>Sektor <span className="text-bad-ink">*</span></>} htmlFor="approve-sector">
+                  <Select id="approve-sector" value={selectedSector} onChange={(e) => setSelectedSector(e.target.value)}>
+                    <option value="">Pilih Sektor</option>
+                    {sectorOptions.map(sector => (
+                      <option key={sector.value} value={sector.value}>{sector.label}</option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+
+              {/* Department Selection for Penyelaras Bahagian */}
+              {selectedRole === 'penyelaras_bahagian' && (
+                <Field label={<>Bahagian <span className="text-bad-ink">*</span></>} htmlFor="approve-dept">
+                  <Select id="approve-dept" value={selectedDepartment} onChange={(e) => setSelectedDepartment(e.target.value)}>
+                    <option value="">Pilih Bahagian</option>
+                    {departments.map(dept => (
+                      <option key={dept.id} value={dept.id}>{dept.name} ({dept.code})</option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+
+              {/* JPN Selection for Penyelaras JPN and Penyelaras JNN */}
+              {(selectedRole === 'penyelaras_jpn' || selectedRole === 'penyelaras_jnn') && (
+                <Field
+                  label={<>JPN <span className="text-bad-ink">*</span></>}
+                  htmlFor="approve-jpn"
+                  hint={selectedRole === 'penyelaras_jnn' ? 'Penyelaras JNN mempunyai akses lihat sahaja (read-only).' : undefined}
+                >
+                  <Select id="approve-jpn" value={selectedJPN} onChange={(e) => setSelectedJPN(e.target.value)}>
+                    <option value="">Pilih JPN</option>
+                    {jpnList.map(jpn => (
+                      <option key={jpn.id} value={jpn.id}>{jpn.name} ({jpn.state})</option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
             </div>
 
-            {/* Sector Selection for Peneraju */}
-            {selectedRole === 'peneraju_pemeriksaan' && (
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-white mb-3">
-                  Sektor <span className="text-red-400">*</span>
-                </label>
-                <select
-                  className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                  value={selectedSector}
-                  onChange={(e) => setSelectedSector(e.target.value)}
-                >
-                  <option value="">Pilih Sektor</option>
-                  {sectorOptions.map(sector => (
-                    <option key={sector.value} value={sector.value}>{sector.label}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {/* Department Selection for Penyelaras Bahagian */}
-            {selectedRole === 'penyelaras_bahagian' && (
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-white mb-3">
-                  Bahagian <span className="text-red-400">*</span>
-                </label>
-                <select
-                  className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                  value={selectedDepartment}
-                  onChange={(e) => setSelectedDepartment(e.target.value)}
-                >
-                  <option value="">Pilih Bahagian</option>
-                  {departments.map(dept => (
-                    <option key={dept.id} value={dept.id}>{dept.name} ({dept.code})</option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {/* JPN Selection for Penyelaras JPN and Penyelaras JNN */}
-            {(selectedRole === 'penyelaras_jpn' || selectedRole === 'penyelaras_jnn') && (
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-white mb-3">
-                  JPN <span className="text-red-400">*</span>
-                </label>
-                <select
-                  className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
-                  value={selectedJPN}
-                  onChange={(e) => setSelectedJPN(e.target.value)}
-                >
-                  <option value="">Pilih JPN</option>
-                  {jpnList.map(jpn => (
-                    <option key={jpn.id} value={jpn.id}>{jpn.name} ({jpn.state})</option>
-                  ))}
-                </select>
-                {selectedRole === 'penyelaras_jnn' && (
-                  <p className="mt-2 text-xs text-slate-400">
-                    ℹ️ Penyelaras JNN mempunyai akses VIEW SAHAJA (read-only)
-                  </p>
-                )}
-              </div>
-            )}
-
             {/* Action Buttons */}
-            <div className="flex justify-end space-x-4 pt-6 border-t border-slate-700">
-              <button
-                type="button"
-                onClick={handleCloseApprovalModal}
-                disabled={isApproving}
-                className="px-6 py-3 bg-slate-600 hover:bg-slate-500 text-white rounded-lg transition-all transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
+            <div className="mt-6 flex justify-end gap-2 border-t border-line pt-4">
+              <Button variant="secondary" onClick={handleCloseApprovalModal} disabled={isApproving}>
                 Batal
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
                 onClick={handleConfirmApproval}
-                disabled={isApproving || !selectedRole || 
+                disabled={isApproving || !selectedRole ||
                   (selectedRole === 'peneraju_pemeriksaan' && !selectedSector) ||
                   (selectedRole === 'penyelaras_bahagian' && !selectedDepartment) ||
                   ((selectedRole === 'penyelaras_jpn' || selectedRole === 'penyelaras_jnn') && !selectedJPN)
                 }
-                className="px-6 py-3 bg-green-600 hover:bg-green-500 text-white rounded-lg transition-all transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg"
               >
-                {isApproving ? (
-                  <div className="flex items-center">
-                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-3"></div>
-                    Meluluskan...
-                  </div>
-                ) : (
-                  'Sahkan & Luluskan'
-                )}
-              </button>
+                {isApproving ? <><Spinner /> Meluluskan…</> : <><Check aria-hidden="true" /> Sahkan &amp; luluskan</>}
+              </Button>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }
