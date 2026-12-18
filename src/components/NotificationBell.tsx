@@ -170,7 +170,7 @@ export default function NotificationBell() {
         <>
           <div 
             ref={dropdownRef}
-            className="fixed w-96 bg-raised border border-line rounded-lg shadow-2xl max-h-[600px] flex flex-col"
+            className="fixed w-[min(24rem,calc(100vw-1.5rem))] bg-raised border border-line rounded-xl shadow-2xl max-h-[min(600px,80vh)] flex flex-col"
             style={{
               zIndex: 99999,
               top: `${dropdownPosition.top}px`,

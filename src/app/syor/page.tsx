@@ -442,7 +442,7 @@ export default function SyorList() {
         <DashboardHeader />
         <PageContainer>
           <Skeleton className="h-7 w-72" />
-          <Skeleton className="mt-2 h-4 w-96" />
+          <Skeleton className="mt-2 h-4 w-96 max-w-full" />
           <div className="mt-6 grid gap-2 md:grid-cols-3">
             {[0, 1, 2].map((i) => <Skeleton key={i} className="h-10 rounded-lg" />)}
           </div>

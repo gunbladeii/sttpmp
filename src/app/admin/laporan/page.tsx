@@ -520,7 +520,7 @@ export default function DashboardLaporan() {
     return (
       <PageContainer>
         <Skeleton className="h-7 w-56" />
-        <Skeleton className="mt-2 h-4 w-96" />
+        <Skeleton className="mt-2 h-4 w-96 max-w-full" />
         <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-32 rounded-xl" />)}
         </div>

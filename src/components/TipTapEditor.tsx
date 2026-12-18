@@ -127,7 +127,7 @@ export default function TipTapEditor({ value, onChange }: { value: string; onCha
       <EditorContent 
         editor={editor} 
         className="min-h-[200px] p-4 text-ink" 
-        style={{ background: '#ffffff', color: '#1f2937', fontSize: '1rem' }} 
+        style={{ background: 'var(--sunken)', color: 'var(--ink)', fontSize: '1rem' }} 
       />
       <style>{`
         .ProseMirror {
