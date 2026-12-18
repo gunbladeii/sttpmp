@@ -3,7 +3,10 @@
 import { useState, useEffect, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import BrandLogo from "@/components/BrandLogo"
+import AuthLayout from "@/components/auth/AuthLayout"
+import { Field, PasswordInput, Alert, Spinner } from "@/components/ui/field"
+import { Button } from "@/components/ui/button"
+import { Lock, ArrowLeft } from "lucide-react"
 
 function ResetPasswordForm() {
   const [password, setPassword] = useState("")
@@ -66,89 +69,59 @@ function ResetPasswordForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center py-12 px-6 bg-gradient-to-br from-slate-900 to-slate-800">
-      <div className="max-w-md w-full space-y-8">
-        <BrandLogo variant="page" />
-        
-        <div className="cloudpeak-card p-8">
-          <h2 className="text-xl font-bold text-slate-200 mb-4 text-center">
-            Tetapkan Kata Laluan Baharu
-          </h2>
+    <AuthLayout title="Tetapkan kata laluan baharu" subtitle="Minimum 8 aksara. Gunakan kata laluan yang tidak dipakai di sistem lain.">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        {error && <Alert tone="bad">{error}</Alert>}
+        {message && <Alert tone="ok">{message}</Alert>}
 
-          {error && (
-            <div className="mb-4 p-3 bg-red-500/10 border border-red-500/50 rounded-lg text-red-400 text-sm">
-              {error}
-            </div>
-          )}
+        <Field label="Kata laluan baharu" htmlFor="password">
+          <PasswordInput
+            id="password"
+            name="password"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Minimum 8 aksara"
+            icon={<Lock />}
+          />
+        </Field>
+        <Field label="Sahkan kata laluan" htmlFor="confirmPassword">
+          <PasswordInput
+            id="confirmPassword"
+            name="confirmPassword"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Taip semula kata laluan"
+            icon={<Lock />}
+          />
+        </Field>
 
-          {message && (
-            <div className="mb-4 p-3 bg-green-500/10 border border-green-500/50 rounded-lg text-green-400 text-sm">
-              {message}
-            </div>
-          )}
+        <Button type="submit" size="lg" className="w-full" disabled={loading || !token}>
+          {loading ? (<><Spinner /> Mengemas kini…</>) : "Kemas kini kata laluan"}
+        </Button>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-slate-300 mb-2">
-                Kata Laluan Baharu
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-lg text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="Minimum 8 aksara"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-300 mb-2">
-                Sahkan Kata Laluan
-              </label>
-              <input
-                id="confirmPassword"
-                name="confirmPassword"
-                type="password"
-                required
-                minLength={8}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-lg text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="Taip semula kata laluan"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading ? "Mengemaskini..." : "Kemaskini Kata Laluan"}
-            </button>
-          </form>
-
-          <div className="mt-6 text-center">
-            <Link href="/login" className="text-blue-400 hover:text-blue-300 text-sm">
-              Kembali ke Log Masuk
-            </Link>
-          </div>
-        </div>
-      </div>
-    </div>
+        <Link href="/login" className="inline-flex items-center gap-1.5 self-start text-[0.875rem] font-medium text-brand-ink hover:underline">
+          <ArrowLeft className="size-4" aria-hidden="true" /> Kembali ke log masuk
+        </Link>
+      </form>
+    </AuthLayout>
   )
 }
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-blue-900 to-slate-800">
-        <div className="text-white">Loading...</div>
-      </div>
-    }>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-canvas text-ink-muted">
+          <Spinner className="size-6" />
+        </div>
+      }
+    >
       <ResetPasswordForm />
     </Suspense>
   )

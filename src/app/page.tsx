@@ -1,133 +1,109 @@
+import Link from 'next/link'
+import Image from 'next/image'
+import { Activity, ArrowRight, BarChart3, Network } from 'lucide-react'
+import AnnouncementBox from '@/components/AnnouncementBox'
+import { buttonVariants } from '@/components/ui/button'
 
-import Link from "next/link";
-import BrandLogo from "@/components/BrandLogo";
-import AnnouncementBox from "@/components/AnnouncementBox";
+const FEATURES = [
+  {
+    icon: Activity,
+    title: 'Status masa nyata',
+    body: 'Setiap kemas kini Bahagian atau JPN terus dikira dalam skor wajaran: belum selesai, dalam tindakan, selesai.',
+  },
+  {
+    icon: Network,
+    title: 'Satu syor, banyak pihak',
+    body: 'Satu Perakuan Menteri boleh ditugaskan kepada beberapa Bahagian dan JPN, masing-masing dengan respons sendiri.',
+  },
+  {
+    icon: BarChart3,
+    title: 'Laporan sedia eksport',
+    body: 'Ringkasan mengikut Bahagian, JPN dan sektor, boleh dimuat turun ke Excel untuk mesyuarat.',
+  },
+]
 
 export default function Home() {
   return (
-    <div className="min-h-screen relative overflow-hidden">
-      {/* Background Image dengan Overlay */}
-      <div 
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{
-          backgroundImage: `url('/minister-bg.jpg')`,
-        }}
-      >
-        {/* Dark Overlay dengan Gradient untuk readability */}
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-900/95 via-blue-900/90 to-slate-800/95"></div>
-        
-        {/* Subtle Pattern Overlay */}
-        <div className="absolute inset-0 opacity-10" style={{
-          backgroundImage: `linear-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px),
-                           linear-gradient(90deg, rgba(255, 255, 255, 0.1) 1px, transparent 1px)`,
-          backgroundSize: '50px 50px'
-        }}></div>
-      </div>
-
-      {/* Abstract Accent Elements - Lebih subtle */}
-      <div className="absolute inset-0 opacity-10">
-        {/* Top Right Yellow Accent */}
-        <div className="absolute -top-20 -right-20 w-96 h-96 bg-gradient-to-br from-yellow-400 to-yellow-600 rounded-full blur-3xl"></div>
-        
-        {/* Left Blue Accent */}
-        <div className="absolute top-1/4 -left-32 w-80 h-80 bg-gradient-to-tr from-blue-500 to-cyan-400 rounded-full blur-3xl"></div>
-        
-        {/* Bottom Right Accent */}
-        <div className="absolute bottom-0 right-1/4 w-72 h-72 bg-gradient-to-tl from-purple-500 to-pink-500 rounded-full blur-3xl"></div>
-      </div>
-
-      {/* Content */}
-      <div className="relative z-10 container mx-auto px-6 py-20">
-        <div className="text-center mb-16">
-          {/* Brand Logo Style Title */}
-          <BrandLogo variant="hero" className="mb-8" />
-          
-          <p className="text-slate-300 max-w-3xl mx-auto mb-8 text-sm sm:text-base md:text-lg leading-relaxed px-4">
-            Platform digital terkini untuk pengurusan holistik maklum balas daripada Bahagian/JPN ke atas Perakuan Menteri YB Menteri Pendidikan
-          </p>
-          <div className="flex justify-center px-4">
-            <Link 
-              href="/login"
-              className="cloudpeak-button px-6 sm:px-10 py-3 sm:py-4 rounded-lg transition-all text-base sm:text-lg font-semibold w-full sm:w-auto text-center"
-            >
-              🔐 Masuk ke Sistem
-            </Link>
-          </div>
+    <div className="min-h-screen bg-canvas text-ink">
+      <header className="border-b border-line">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-3.5 sm:px-8">
+          <Link href="/" aria-label="STRiKe — laman utama">
+            <Image src="/LogoStrike.png" alt="STRiKe" width={160} height={40} priority className="h-9 w-auto" />
+          </Link>
+          <nav className="flex flex-wrap items-center gap-5 text-[0.875rem] font-medium" aria-label="Laman utama">
+            <a href="#pengumuman" className="text-ink-muted hover:text-ink">Pengumuman</a>
+            <a href="#ciri" className="text-ink-muted hover:text-ink">Tentang sistem</a>
+            <Link href="/login" className={buttonVariants({ size: 'md' })}>Log masuk</Link>
+          </nav>
         </div>
+      </header>
 
-        {/* Announcements Section */}
-        <div className="max-w-5xl mx-auto mb-16">
+      <main>
+        <section className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-12 px-6 pt-14 pb-12 sm:px-8">
+          <div className="min-w-0 flex-[1_1_420px]">
+            <div className="inline-flex items-center gap-2 rounded-full bg-brand-soft px-2.5 py-1 text-[0.8125rem] font-medium text-brand-ink">
+              <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+              Jemaah Nazir · Kementerian Pendidikan Malaysia
+            </div>
+            <h1 className="mt-5 text-[2.5rem] font-bold leading-[1.15] tracking-[-0.025em] text-ink sm:text-[2.75rem]">
+              Pantau tindakan setiap Perakuan Menteri, dari syor hingga selesai.
+            </h1>
+            <p className="mt-4 max-w-[540px] text-[1.0625rem] text-ink-muted">
+              STRiKe menghimpunkan maklum balas Bahagian dan JPN ke atas Perakuan Menteri Pendidikan dalam satu dashboard, supaya status
+              tindakan sentiasa jelas dan terkini.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-2.5">
+              <Link href="/login" className={buttonVariants({ size: 'lg' })}>
+                Log masuk ke sistem <ArrowRight aria-hidden="true" />
+              </Link>
+              <Link href="/register" className={buttonVariants({ variant: 'secondary', size: 'lg' })}>
+                Mohon pendaftaran
+              </Link>
+            </div>
+            <p className="mt-5 text-[0.8125rem] text-ink-muted">
+              Untuk pegawai berdaftar dengan emel @moe.gov.my, @ipgm.edu.my atau @iab.moe.gov.my.
+            </p>
+          </div>
+
+          <div className="relative min-w-0 flex-[1_1_420px]">
+            <div className="relative aspect-[5/4] overflow-hidden rounded-2xl border border-line">
+              <Image
+                src="/minister-bg.jpg"
+                alt="Bangunan Kementerian Pendidikan Malaysia, Putrajaya"
+                fill
+                priority
+                sizes="(min-width: 1024px) 560px, 100vw"
+                className="object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0e0d14]/60 via-transparent to-transparent" />
+            </div>
+          </div>
+        </section>
+
+        <section id="ciri" className="border-y border-line bg-panel">
+          <div className="mx-auto grid max-w-[1200px] gap-8 px-6 py-10 sm:grid-cols-2 sm:px-8 lg:grid-cols-3">
+            {FEATURES.map(({ icon: Icon, title, body }) => (
+              <div key={title}>
+                <div className="flex size-9 items-center justify-center rounded-lg bg-brand-soft text-brand-ink">
+                  <Icon className="size-[18px]" aria-hidden="true" />
+                </div>
+                <h2 className="mt-3.5 text-[0.9375rem] font-semibold text-ink">{title}</h2>
+                <p className="mt-1.5 text-[0.875rem] text-ink-muted">{body}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section id="pengumuman" className="mx-auto max-w-[1200px] px-6 pt-10 pb-8 sm:px-8">
+          <h2 className="mb-4 text-xl font-semibold tracking-tight text-ink">Pengumuman</h2>
           <AnnouncementBox />
-        </div>
+        </section>
+      </main>
 
-        <div className="max-w-6xl mx-auto">
-          {/* Navigation Cards - Require Login */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6 md:gap-8">
-            <Link href="/login" className="group">
-              <div className="cloudpeak-card p-6 sm:p-8 backdrop-blur-xl bg-white/10 border border-white/20 hover:scale-105 transition-all duration-300 group-hover:shadow-2xl group-hover:bg-white/15">
-                <div className="w-12 h-12 sm:w-16 sm:h-16 bg-blue-500/20 rounded-lg flex items-center justify-center mb-4 sm:mb-6">
-                  <svg className="w-8 h-8 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                  </svg>
-                </div>
-                <h3 className="text-lg sm:text-xl font-semibold text-white mb-2 sm:mb-3">Dashboard</h3>
-                <p className="text-sm sm:text-base text-slate-300 mb-3 sm:mb-4">Pengurusan analisis sistem STRiKe</p>
-                <div className="flex items-center text-sm text-blue-400">
-                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
-                  Perlu log masuk
-                </div>
-              </div>
-            </Link>
-
-            <Link href="/login" className="group">
-              <div className="cloudpeak-card p-6 sm:p-8 backdrop-blur-xl bg-white/10 border border-white/20 hover:scale-105 transition-all duration-300 group-hover:shadow-2xl group-hover:bg-white/15">
-                <div className="w-12 h-12 sm:w-16 sm:h-16 bg-green-500/20 rounded-lg flex items-center justify-center mb-4 sm:mb-6">
-                  <svg className="w-8 h-8 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                  </svg>
-                </div>
-                <h3 className="text-lg sm:text-xl font-semibold text-white mb-2 sm:mb-3">Perakuan Menteri</h3>
-                <p className="text-sm sm:text-base text-slate-300 mb-3 sm:mb-4">Pengurusan Perakuan Menteri dan maklum balas</p>
-                <div className="flex items-center text-sm text-green-400">
-                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
-                  Perlu log masuk
-                </div>
-              </div>
-            </Link>
-
-            <Link href="/login" className="group">
-              <div className="cloudpeak-card p-6 sm:p-8 backdrop-blur-xl bg-white/10 border border-white/20 hover:scale-105 transition-all duration-300 group-hover:shadow-2xl group-hover:bg-white/15">
-                <div className="w-12 h-12 sm:w-16 sm:h-16 bg-purple-500/20 rounded-lg flex items-center justify-center mb-4 sm:mb-6">
-                  <svg className="w-8 h-8 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
-                  </svg>
-                </div>
-                <h3 className="text-lg sm:text-xl font-semibold text-white mb-2 sm:mb-3">Pangkalan Data STRiKe</h3>
-                <p className="text-sm sm:text-base text-slate-300 mb-3 sm:mb-4">Pengurusan pangkalan data sistematik</p>
-                <div className="flex items-center text-sm text-purple-400">
-                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
-                  Perlu log masuk
-                </div>
-              </div>
-            </Link> 
-          </div>
-
-          <div className="text-center mt-12 sm:mt-16 px-4">
-            <p className="text-sm sm:text-base text-slate-400 mb-3 sm:mb-4">
-              Jemaah Nazir | Kementerian Pendidikan Malaysia 🇲🇾
-            </p>
-            <p className="text-xs sm:text-sm text-slate-500">
-              Sistem ini hanya untuk kegunaan rasmi Jemaah Nazir. Akses terhad kepada pengguna yang berdaftar.
-            </p>
-          </div>
-        </div>
-      </div>
+      <footer className="mx-auto flex max-w-[1200px] flex-wrap justify-between gap-3 border-t border-line px-6 pt-6 pb-8 text-[0.8125rem] text-ink-muted sm:px-8">
+        <span>© {new Date().getFullYear()} Jemaah Nazir, Kementerian Pendidikan Malaysia</span>
+        <span>Untuk kegunaan rasmi sahaja · Akses terhad kepada pengguna berdaftar</span>
+      </footer>
     </div>
-  );
+  )
 }
