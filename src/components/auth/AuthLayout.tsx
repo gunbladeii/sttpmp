@@ -1,6 +1,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
+import HeroBackground from '@/components/HeroBackground'
 
 interface AuthLayoutProps {
   title: React.ReactNode
@@ -14,20 +15,21 @@ interface AuthLayoutProps {
 export default function AuthLayout({ title, subtitle, children, wide = false }: AuthLayoutProps) {
   return (
     <div className="flex min-h-screen flex-wrap bg-canvas text-ink">
-      <div className="flex min-w-0 flex-[1_1_480px] flex-col px-6 py-7 sm:px-10">
-        <Link href="/" className="self-start" aria-label="STRiKe — laman utama">
+      <div className="relative isolate flex min-w-0 flex-[1_1_480px] flex-col px-6 py-7 sm:px-10">
+        <HeroBackground density={0.8} />
+        <Link href="/" className="relative z-10 self-start" aria-label="STRiKe — laman utama">
           <Image src="/LogoStrike.png" alt="STRiKe" width={160} height={40} priority className="h-[34px] w-auto" />
         </Link>
 
-        <main className="flex flex-1 items-center justify-center py-10">
-          <div className={wide ? 'w-full max-w-[440px]' : 'w-full max-w-[380px]'}>
+        <main className="relative z-10 flex flex-1 items-center justify-center py-10">
+          <div className={`rise rounded-2xl border border-line/80 bg-panel/70 p-7 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl sm:p-8 ${wide ? 'w-full max-w-[500px]' : 'w-full max-w-[440px]'}`}>
             <h1 className="text-[1.75rem] font-bold tracking-tight text-ink">{title}</h1>
             {subtitle && <p className="mt-1.5 text-ink-muted">{subtitle}</p>}
             <div className="mt-6">{children}</div>
           </div>
         </main>
 
-        <p className="text-xs text-ink-muted">© {new Date().getFullYear()} Jemaah Nazir, Kementerian Pendidikan Malaysia</p>
+        <p className="relative z-10 text-xs text-ink-muted">© {new Date().getFullYear()} Jemaah Nazir, Kementerian Pendidikan Malaysia</p>
       </div>
 
       <aside className="relative hidden min-h-[420px] flex-[1_1_480px] overflow-hidden bg-panel lg:block" aria-hidden="true">

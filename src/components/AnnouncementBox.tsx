@@ -100,7 +100,7 @@ const AnnouncementBox: React.FC = () => {
               key={a.id}
               type="button"
               onClick={() => setSelected(a)}
-              className="group flex flex-col overflow-hidden rounded-xl border border-line bg-panel text-left transition-colors hover:border-line-strong hover:bg-sunken"
+              className="group flex flex-col overflow-hidden rounded-xl border border-line bg-panel/70 text-left backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:border-brand/40 hover:bg-sunken/80"
             >
               {imageUrl && (
                 // eslint-disable-next-line @next/next/no-img-element

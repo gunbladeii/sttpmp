@@ -142,6 +142,56 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 
+/* ── Interactive hero backdrop (HeroBackground.tsx) ── */
+.hero-bg {
+  --mx: 50%; --my: 30%; --spot: 0;
+  background:
+    radial-gradient(70% 55% at 85% -5%, rgba(107, 91, 240, 0.22) 0%, transparent 60%),
+    radial-gradient(60% 50% at -5% 105%, rgba(139, 92, 246, 0.16) 0%, transparent 60%),
+    var(--canvas);
+}
+.hero-orb { position: absolute; border-radius: 9999px; filter: blur(80px); will-change: transform; }
+.hero-orb-1 { width: 560px; height: 560px; top: -180px; left: -140px;
+  background: radial-gradient(circle, rgba(107, 91, 240, 0.38), transparent 70%);
+  animation: heroOrb1 18s ease-in-out infinite; }
+.hero-orb-2 { width: 640px; height: 640px; bottom: -260px; right: -200px;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.26), transparent 70%);
+  animation: heroOrb2 22s ease-in-out infinite; }
+.hero-orb-3 { width: 380px; height: 380px; top: 38%; left: 46%;
+  background: radial-gradient(circle, rgba(245, 197, 24, 0.10), transparent 70%);
+  animation: heroOrb1 16s ease-in-out infinite reverse; }
+.hero-grid { position: absolute; inset: 0;
+  background-image: linear-gradient(rgba(179, 168, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(179, 168, 255, 0.055) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 35%, transparent 100%); }
+/* brighter grid revealed only around the pointer */
+.hero-grid-spot {
+  background-image: linear-gradient(rgba(179, 168, 255, 0.22) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(179, 168, 255, 0.22) 1px, transparent 1px);
+  opacity: var(--spot); transition: opacity 0.4s ease;
+  mask-image: radial-gradient(220px circle at var(--mx) var(--my), #000 0%, transparent 100%);
+  -webkit-mask-image: radial-gradient(220px circle at var(--mx) var(--my), #000 0%, transparent 100%); }
+.hero-spot { position: absolute; inset: 0; opacity: var(--spot); transition: opacity 0.4s ease;
+  background: radial-gradient(420px circle at var(--mx) var(--my), rgba(107, 91, 240, 0.14), transparent 70%); }
+.hero-vignette { position: absolute; inset: 0;
+  background: linear-gradient(to bottom, transparent 70%, var(--canvas) 100%); }
+@keyframes heroOrb1 { 0%,100% { transform: translate(0,0) scale(1); } 33% { transform: translate(60px,-40px) scale(1.08); } 66% { transform: translate(-30px,50px) scale(.95); } }
+@keyframes heroOrb2 { 0%,100% { transform: translate(0,0) scale(1); } 40% { transform: translate(-80px,40px) scale(1.1); } 70% { transform: translate(40px,-60px) scale(.9); } }
+
+/* entrance + floating helpers */
+.rise { animation: rise 0.8s cubic-bezier(.22, 1, .36, 1) both; }
+.rise-1 { animation-delay: 0.08s; } .rise-2 { animation-delay: 0.16s; } .rise-3 { animation-delay: 0.24s; } .rise-4 { animation-delay: 0.32s; }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.float-slow { animation: floatSlow 7s ease-in-out infinite; }
+@keyframes floatSlow { 0%,100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+.text-shine { background: linear-gradient(90deg, #b3a8ff, #e9d5ff 45%, #f5c518 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.live-dot { width: 7px; height: 7px; border-radius: 9999px; background: var(--ok);
+  box-shadow: 0 0 0 3px rgba(43, 196, 138, 0.25), 0 0 10px var(--ok); animation: livePulse 2.4s ease-in-out infinite; }
+@keyframes livePulse { 50% { box-shadow: 0 0 0 6px rgba(43, 196, 138, 0.08), 0 0 14px var(--ok); } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
